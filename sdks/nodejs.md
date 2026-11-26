@@ -275,7 +275,7 @@ Since 1.0.13, the SDK falls back to the provider direct only when TOLVYN was not
 
 - **A provider's own `503`**, passed back through TOLVYN without that header: it is returned to you. Retrying it direct would only move the call out of TOLVYN's metering.
 - **Timeouts, resets and other errors after the request was sent**: TOLVYN may already have forwarded it, and a direct retry would be a second provider call that TOLVYN never meters.
-- **A retry made by the OpenAI or DeepSeek client itself** (`maxRetries`, from 1.0.16): an earlier attempt may have been sent. The Anthropic SDK does not say which attempt a retry is; set `maxRetries: 0` on `Anthropic` to rule out a retry of a sent request going direct.
+- **A retry made by the client itself** (`maxRetries`, from 1.0.16): an earlier attempt may have been sent, so only a request's first attempt fails open.
 - **Enforcement responses**: a kill switch (`451`) or a budget or quota limit (`429`).
 - **Any other `4xx` or `5xx`**: returned to your code as-is.
 
