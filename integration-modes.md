@@ -231,6 +231,7 @@ Proxy mode has no automatic fallback (see above). If a Gemini call must still be
 ```python
 import os
 
+import httpx  # the HTTP library google-genai uses
 from google import genai
 from google.genai import errors, types
 
@@ -248,8 +249,8 @@ def generate(**kwargs):
         if e.code != 503 or e.response is None or e.response.headers.get("x-tolvyn-unavailable") != "1":
             raise  # Google's own errors, and TOLVYN's 429 and 451
         return google_direct.models.generate_content(**kwargs)  # TOLVYN itself was unavailable
-    except Exception:
-        return google_direct.models.generate_content(**kwargs)  # the proxy could not be reached
+    except (httpx.ConnectError, httpx.ConnectTimeout):
+        return google_direct.models.generate_content(**kwargs)  # the proxy could not be reached: nothing was sent
 
 
 response = generate(model="gemini-3.1-flash-lite", contents="Hello")
@@ -260,7 +261,8 @@ print(response.text)
 - **It raises every other error, including Google's own `503`.** When Google is overloaded, TOLVYN passes Google's `503` through unchanged, without the header. Calling Google directly would hit the same overloaded service, so the error is raised to your code as before.
 - **It never falls back on `429` (a budget or quota limit) or `451` (a kill switch).** Those are TOLVYN doing its job; falling back would spend the money the limit was set to stop.
 - **Fallback calls are not metered.** A call answered by `google_direct` does not pass through TOLVYN: it is not budget-checked, not attributed and not in your ledger, and the dashboard shows no row for it.
-- A call that times out also falls back. If the slow call had already reached Google, it may run twice.
+- A call that fails after it was sent, such as a timeout or a dropped connection, is raised to your code and not
+  retried: it may already have reached Google.
 
 ---
 

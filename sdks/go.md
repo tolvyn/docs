@@ -169,7 +169,7 @@ All three sub-packages share the same `tolvyn.ClientOptions` struct.
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `TolvynAPIKey` | `string` | `""` (env: `TOLVYN_API_KEY`) | TOLVYN API key (`tlv_live_...` / `tlv_test_...`). Required — process exits via `log.Fatal` if also unset (see note below). |
-| `ProxyURL` | `string` | provider-specific default; env: `TOLVYN_PROXY_URL` | Override the proxy URL. Defaults: `https://proxy.tolvyn.io/v1/proxy/openai/`, `.../anthropic/`, `.../google/`. `Defaults()` automatically appends a trailing `/` if missing. |
+| `ProxyURL` | `string` | provider-specific default; env: `TOLVYN_PROXY_URL` | Override the proxy URL. Defaults: `https://proxy.tolvyn.io/v1/proxy/openai/`, `.../anthropic/`, `.../google/`. `Defaults()` automatically appends a trailing `/` if missing. It must start with `https://`; `http://` is accepted only for `localhost`, `127.0.0.1` and `[::1]`. A host other than `proxy.tolvyn.io` logs a one-time warning, because your TOLVYN key and your prompts are sent to it. No client the SDK builds follows a redirect, and TOLVYN headers go only to the proxy's host. |
 | `Team` | `string` | `""` | Sent as `X-Tolvyn-Team`. |
 | `Service` | `string` | `""` | Sent as `X-Tolvyn-Service`. |
 | `Feature` | `string` | `""` | Sent as `X-Tolvyn-Feature`. |

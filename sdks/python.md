@@ -223,6 +223,7 @@ Google(
 - **Process-wide global state.** `google-generativeai` configures itself globally via `genai.configure()`. Creating a second `Google` instance in the same process **overwrites the first instance's configuration**. Use one `Google` per process.
 - **`fail_open` for Google is not functional** due to an upstream `google-generativeai` SDK limitation — TOLVYN cannot inject a custom `httpx` transport into it. As of v0.1.5, the SDK emits a `UserWarning` when `fail_open=True` is passed to `Google` so callers are informed that fail-open will not trigger. Pass `fail_open=False` to silence the warning.
 - The Google SDK uses REST transport (`transport="rest"`) so requests are visible to the TOLVYN proxy. gRPC transport is not supported.
+- **`genai.upload_file()` is not available through `tolvyn.Google`** (from 0.1.15): it raises an error, because the upload would send your TOLVYN key to Google outside TOLVYN. Upload the file with your own Google key, then pass it in a request through TOLVYN.
 
 ---
 
@@ -258,7 +259,7 @@ The same parameter set applies to `OpenAI`, `AsyncOpenAI`, `Anthropic`, and `Asy
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `tolvyn_api_key` | `str \| None` | `None` (env: `TOLVYN_API_KEY`) | Your TOLVYN API key (`tlv_live_...` or `tlv_test_...`). Required — raises `ValueError` if neither argument nor env var is set. |
-| `proxy_url` | `str \| None` | provider-specific default; env: `TOLVYN_PROXY_URL` | Override the TOLVYN proxy URL. Defaults: OpenAI `https://proxy.tolvyn.io/v1/proxy/openai/`, Anthropic `https://proxy.tolvyn.io/v1/proxy/anthropic/`. Google uses `proxy_endpoint` instead (default `proxy.tolvyn.io/v1/proxy/google`). |
+| `proxy_url` | `str \| None` | provider-specific default; env: `TOLVYN_PROXY_URL` | Override the TOLVYN proxy URL. Defaults: OpenAI `https://proxy.tolvyn.io/v1/proxy/openai/`, Anthropic `https://proxy.tolvyn.io/v1/proxy/anthropic/`. Google uses `proxy_endpoint` instead (default `proxy.tolvyn.io/v1/proxy/google`; without a scheme it means `https://`). It must start with `https://`; `http://` is accepted only for `localhost`, `127.0.0.1` and `[::1]`. A host other than `proxy.tolvyn.io` prints a one-time warning, because your TOLVYN key and your prompts are sent to it. The SDK does not follow redirects from the proxy URL: a redirect is returned as an error. |
 | `team` | `str \| None` | `None` | Sent as `X-Tolvyn-Team` header. Used for cost attribution. |
 | `service` | `str \| None` | `None` | Sent as `X-Tolvyn-Service` header. |
 | `feature` | `str \| None` | `None` | Sent as `X-Tolvyn-Feature` header. |

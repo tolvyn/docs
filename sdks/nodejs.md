@@ -206,7 +206,7 @@ console.log(response.choices[0].message.content)
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `tolvynApiKey` | `string` | `undefined` (env: `TOLVYN_API_KEY`) | TOLVYN API key (`tlv_live_...` / `tlv_test_...`). Required — throws if neither argument nor env var is set. |
-| `proxyUrl` | `string` | provider-specific default; env: `TOLVYN_PROXY_URL` | Override the proxy URL. Defaults: OpenAI `https://proxy.tolvyn.io/v1/proxy/openai/`, Anthropic `https://proxy.tolvyn.io/v1/proxy/anthropic/`, Google `https://proxy.tolvyn.io/v1/proxy/google` (no trailing slash). |
+| `proxyUrl` | `string` | provider-specific default; env: `TOLVYN_PROXY_URL` | Override the proxy URL. Defaults: OpenAI `https://proxy.tolvyn.io/v1/proxy/openai/`, Anthropic `https://proxy.tolvyn.io/v1/proxy/anthropic/`, Google `https://proxy.tolvyn.io/v1/proxy/google` (no trailing slash). It must start with `https://`; `http://` is accepted only for `localhost`, `127.0.0.1` and `[::1]`. A host other than `proxy.tolvyn.io` prints a one-time warning, because your TOLVYN key and your prompts are sent to it. The SDK does not follow redirects from the proxy URL: a redirect is returned as an error. |
 | `team` | `string` | `undefined` | Sent as `X-Tolvyn-Team`. |
 | `service` | `string` | `undefined` | Sent as `X-Tolvyn-Service`. |
 | `feature` | `string` | `undefined` | Sent as `X-Tolvyn-Feature`. |
