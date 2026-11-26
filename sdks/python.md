@@ -223,7 +223,7 @@ Google(
 - **Process-wide global state.** `google-generativeai` configures itself globally via `genai.configure()`. Creating a second `Google` instance in the same process **overwrites the first instance's configuration**. Use one `Google` per process.
 - **`fail_open` for Google is not functional** due to an upstream `google-generativeai` SDK limitation — TOLVYN cannot inject a custom `httpx` transport into it. As of v0.1.5, the SDK emits a `UserWarning` when `fail_open=True` is passed to `Google` so callers are informed that fail-open will not trigger. Pass `fail_open=False` to silence the warning.
 - The Google SDK uses REST transport (`transport="rest"`) so requests are visible to the TOLVYN proxy. gRPC transport is not supported.
-- **`genai.upload_file()` is not available through `tolvyn.Google`** (from 0.1.15): it raises an error, because the upload would send your TOLVYN key to Google outside TOLVYN. Upload the file with your own Google key, then pass it in a request through TOLVYN.
+- **`genai.upload_file()` is not available through `tolvyn.Google`** (from 0.1.14): it raises an error, because the upload would send your TOLVYN key to Google outside TOLVYN. Upload the file with your own Google key, then pass it in a request through TOLVYN.
 
 ---
 
@@ -328,11 +328,11 @@ TOLVYN proxy unreachable — routing direct to OpenAI (fail-open)
 
 - **A provider's own `503`**, passed back through TOLVYN without that header: it is returned to you. Retrying it direct would only move the call out of TOLVYN's metering.
 - **Timeouts, resets and other errors after the request was sent**: TOLVYN may already have forwarded it, and a direct retry would be a second provider call that TOLVYN never meters.
-- **A retry made by the openai or anthropic package itself** (`max_retries`, from 0.1.15): an earlier attempt may have been sent. This relies on the package numbering its retries (the `x-stainless-retry-count` header), as current versions do.
+- **A retry made by the openai or anthropic package itself** (`max_retries`, from 0.1.14): an earlier attempt may have been sent. This relies on the package numbering its retries (the `x-stainless-retry-count` header), as current versions do.
 - **Enforcement responses**: a kill switch (`451`) or a budget or quota limit (`429`).
 - **Any other `4xx` or `5xx`**: returned to your code as-is.
 
-Redirects from the proxy URL are not followed, by any client including `tolvyn.Google` (from 0.1.15). An `http_client` you pass is used as given: set `follow_redirects=False` on it.
+Redirects from the proxy URL are not followed, by any client including `tolvyn.Google` (from 0.1.14), and every URL a client sends to follows the proxy URL rule, a `base_url` set after the client was built included. An `http_client` you pass is used as given: those checks are then yours.
 
 ### Configuration
 

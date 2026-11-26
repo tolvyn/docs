@@ -269,13 +269,13 @@ Since 1.0.13, the SDK falls back to the provider direct only when TOLVYN was not
 - the connection was refused, DNS failed, the TLS handshake failed, or connecting timed out;
 - TOLVYN answered `503` with the header `X-Tolvyn-Unavailable: 1`, which it sends only when the request was not forwarded.
 
-**Google:** from 1.0.16 the `Google` client tells a refused connection from a sent request by the connection attempt itself, without a separate check. The `503` header does not apply to it, and chat sessions and models from cached content do not fail open. A `baseUrl` you pass per call follows the same rules as the proxy URL.
+**Google:** from 1.0.15 the `Google` client tells a refused connection from a sent request by the connection attempt itself, without a separate check. The `503` header does not apply to it, and chat sessions and models from cached content do not fail open. A `baseUrl` you pass per call follows the same rules as the proxy URL.
 
 ### When fail-open does NOT trigger
 
 - **A provider's own `503`**, passed back through TOLVYN without that header: it is returned to you. Retrying it direct would only move the call out of TOLVYN's metering.
 - **Timeouts, resets and other errors after the request was sent**: TOLVYN may already have forwarded it, and a direct retry would be a second provider call that TOLVYN never meters.
-- **A retry made by the client itself** (`maxRetries`, from 1.0.16): an earlier attempt may have been sent, so only a request's first attempt fails open.
+- **A retry made by the client itself** (`maxRetries`, from 1.0.15): an earlier attempt may have been sent, so only a request's first attempt fails open. This needs `openai` 4.63.0 or later, which 1.0.15 requires.
 - **Enforcement responses**: a kill switch (`451`) or a budget or quota limit (`429`).
 - **Any other `4xx` or `5xx`**: returned to your code as-is.
 
