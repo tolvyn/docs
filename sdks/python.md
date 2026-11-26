@@ -328,6 +328,9 @@ TOLVYN proxy unreachable — routing direct to OpenAI (fail-open)
 
 - **A provider's own `503`**, passed back through TOLVYN without that header: it is returned to you. Retrying it direct would only move the call out of TOLVYN's metering.
 - **Timeouts, resets and other errors after the request was sent**: TOLVYN may already have forwarded it, and a direct retry would be a second provider call that TOLVYN never meters.
+- **A retry made by the openai or anthropic package itself** (`max_retries`, from 0.1.15): an earlier attempt may have been sent. This relies on the package numbering its retries (the `x-stainless-retry-count` header), as current versions do.
+
+Redirects from the proxy URL are not followed, by any client including `tolvyn.Google` (from 0.1.15). An `http_client` you pass is used as given: set `follow_redirects=False` on it.
 - **Enforcement responses**: a kill switch (`451`) or a budget or quota limit (`429`).
 - **Any other `4xx` or `5xx`**: returned to your code as-is.
 

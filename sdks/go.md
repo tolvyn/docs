@@ -158,7 +158,7 @@ func NewClientFromEnv(ctx context.Context) (*Client, error)
 
 ### Known Google limitations
 
-- **No fail-open transport.** The Google sub-package uses a plain header-injection transport (`headerInjectTransport`). When the TOLVYN proxy is unreachable, Google requests fail — they do **not** fall back to `generativelanguage.googleapis.com`. `DisableFailOpen` and `ProviderAPIKey` are silently ignored for Google. Track the SDK roadmap on GitHub.
+- **No fail-open transport.** The Google sub-package has no fail-open transport. When the TOLVYN proxy is unreachable, Google requests fail — they do **not** fall back to `generativelanguage.googleapis.com`. `DisableFailOpen` and `ProviderAPIKey` are silently ignored for Google. Track the SDK roadmap on GitHub.
 
 ---
 
@@ -277,10 +277,13 @@ Since v0.1.5, the SDK falls back to the provider direct only when TOLVYN was not
 
 - **A provider's own `503`**, passed back through TOLVYN without that header: it is returned to you. Retrying it direct would only move the call out of TOLVYN's metering.
 - **Timeouts, resets and other errors after the request was sent**: TOLVYN may already have forwarded it, and a direct retry would be a second provider call that TOLVYN never meters.
+- **A retry made by the provider SDK itself** (from v0.1.6): an earlier attempt may have been sent, so only a request's first attempt fails open.
 - **Enforcement responses**: a kill switch (`451`) or a budget or quota limit (`429`).
 - **Any other `4xx` or `5xx`**: returned to your code as-is.
 
 Fail-open also does nothing at all when `ProviderAPIKey` is empty: the request's error or response is returned as it is.
+
+A base URL you pass per request (`option.WithBaseURL`) is used as given: the proxy URL rule applies to the client's proxy URL, not to it.
 
 ### Fallback URL composition
 
