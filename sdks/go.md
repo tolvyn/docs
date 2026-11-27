@@ -2,7 +2,7 @@
 
 The `tolvyn-go` module wraps the official `github.com/openai/openai-go`, `github.com/anthropics/anthropic-sdk-go`, and `github.com/google/generative-ai-go` clients so requests route through the TOLVYN proxy. Existing code stays the same; you change the constructor and add a TOLVYN API key.
 
-Current published tag: **v0.1.5**.
+Current published tag: **v0.1.6**.
 
 ---
 
@@ -407,7 +407,8 @@ The Go Google sub-package is closer to OpenAI/Anthropic in shape than the Python
 
 | Version | Notes |
 |---|---|
-| v0.1.5 | Current. Fail-open fires only when TOLVYN was not reached (`tolvyn.ProxyNotReached`, `tolvyn.IsTolvynUnavailable`); the direct retry replays the body, sends the provider's Host and no `X-Tolvyn-*` header; new `deepseek` package. |
+| v0.1.6 | Current. A proxy URL must start with `https://` (`http://` only for localhost and loopback); redirects from the proxy are not followed; a retry made by the provider SDK itself does not go direct. See the [changelog](https://github.com/tolvyn/tolvyn-go/blob/main/CHANGELOG.md). |
+| v0.1.5 | Fail-open fires only when TOLVYN was not reached (`tolvyn.ProxyNotReached`, `tolvyn.IsTolvynUnavailable`); the direct retry replays the body, sends the provider's Host and no `X-Tolvyn-*` header; new `deepseek` package. |
 | v0.1.4 | Provider-aware fail-open — direct fallback uses the correct per-provider auth header and strips inbound TOLVYN auth so the TOLVYN key is never sent to a provider. |
 | v0.1.3 | Google fail-open transport; `Defaults()` uses `log.Fatal` instead of `panic`; trailing-slash audit. |
 | v0.1.2 | OpenAI fail-open URL fix; `Version` constant updated; `BoolPtr` removed. |

@@ -2,7 +2,7 @@
 
 The `tolvyn` CLI manages TOLVYN from the terminal — authentication, cost summaries, live request tail, kill switches, budgets, reconciliation, audit log export.
 
-Current version: **1.3.0**.
+Current version: **1.3.2**.
 
 ---
 
@@ -12,14 +12,20 @@ Current version: **1.3.0**.
 curl -fsSL https://releases.tolvyn.io/install.sh | sh
 ```
 
-The install script drops a single binary at `/usr/local/bin/tolvyn` (or `~/.local/bin/tolvyn` if root is not writable). To verify:
+The install script downloads the release for your system and checks it against the release's `SHA256SUMS`; it installs nothing if they differ. With [cosign](https://github.com/sigstore/cosign) 3.1.3 or later installed, it also checks that the release was built by tolvyn-cli's release workflow, and installs nothing if that check fails. Without cosign, or with an older one, it says so and installs on the checksum alone.
+
+- `TOLVYN_REQUIRE_SIGNATURE=1` installs only when the signature was verified.
+- `TOLVYN_VERSION=v1.3.2` installs a given release.
+- The binary goes to `/usr/local/bin/tolvyn` (using `sudo` when that directory is not writable), or to the directory in `TOLVYN_INSTALL_DIR`.
+
+To verify:
 
 ```bash
 tolvyn version
 ```
 
 ```
-tolvyn version 1.3.0
+tolvyn version 1.3.2
 ```
 
 ---
@@ -884,7 +890,7 @@ tolvyn version
 ```
 
 ```
-tolvyn version 1.3.0
+tolvyn version 1.3.2
 ```
 
 `tolvyn --version` is equivalent.

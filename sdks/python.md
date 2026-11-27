@@ -8,7 +8,7 @@
 > Go page is the one that was read against source.
 The `tolvyn` Python package wraps the official `openai`, `anthropic`, and `google-generativeai` SDKs so requests route through the TOLVYN proxy. Your existing code keeps working; you change the import and add a TOLVYN API key.
 
-Current version: **0.1.13**.
+Current version: **0.1.14**.
 
 ---
 
@@ -24,7 +24,7 @@ Google support is an optional extra (it pulls in `google-generativeai`):
 pip install "tolvyn[google]"
 ```
 
-The base install brings in `openai>=1.0.0` and `anthropic>=0.20.0`. Python 3.9 or later is required.
+The base install brings in `openai>=1.47.0` and `anthropic>=0.20.0`. Python 3.9 or later is required.
 
 ---
 
@@ -412,7 +412,8 @@ There is no `AsyncGoogle` class — `google-generativeai` uses a process-global 
 
 | Version | Notes |
 |---|---|
-| 0.1.13 | Current. `anthropic` 1.x and later supported (the fail-open client follows whichever HTTP library the installed `anthropic` uses); examples use current model names. |
+| 0.1.14 | Current. A proxy URL must start with `https://` (`http://` only for localhost and loopback); redirects from the proxy are not followed; a retry made by the openai or anthropic package itself does not go direct; `tolvyn.Google` refuses file uploads; requires `openai` 1.47.0 or later. |
+| 0.1.13 | `anthropic` 1.x and later supported (the fail-open client follows whichever HTTP library the installed `anthropic` uses); examples use current model names. |
 | 0.1.11 | Fail-open fires only when TOLVYN was not reached (see [When fail-open triggers](#when-fail-open-triggers)). |
 | 0.1.8 – 0.1.10 | Earlier releases; the [changelog](https://github.com/tolvyn/tolvyn-python/blob/main/CHANGELOG.md) starts at 0.1.11. |
 | 0.1.7 | Provider-aware fail-open — direct fallback uses the correct per-provider auth header (e.g. `x-api-key` for Anthropic) and strips any inbound TOLVYN auth so the TOLVYN key is never sent to a provider. |

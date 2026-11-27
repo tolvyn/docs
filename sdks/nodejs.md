@@ -8,7 +8,7 @@
 > Go page is the one that was read against source.
 The `tolvyn` npm package wraps the official `openai`, `@anthropic-ai/sdk`, and `@google/generative-ai` SDKs so requests route through the TOLVYN proxy. Existing application code stays the same; you change the import and add a TOLVYN API key.
 
-Current version: **1.0.14**.
+Current version: **1.0.15**.
 
 ---
 
@@ -18,7 +18,7 @@ Current version: **1.0.14**.
 npm install tolvyn
 ```
 
-The package declares hard dependencies on `openai ^4.0.0` and `@anthropic-ai/sdk ^0.20.0`. As of v1.0.6, `@google/generative-ai ^0.21.0` is an **optional `peerDependency`** — install it alongside `tolvyn` only if you need the `Google` client; OpenAI/Anthropic-only consumers can skip it to reduce bundle size.
+The package declares hard dependencies on `openai ^4.63.0` and `@anthropic-ai/sdk ^0.20.0`. As of v1.0.6, `@google/generative-ai ^0.21.0` is an **optional `peerDependency`** — install it alongside `tolvyn` only if you need the `Google` client; OpenAI/Anthropic-only consumers can skip it to reduce bundle size.
 
 The package ships both ESM and CJS builds. The `exports` field in `package.json` resolves to the right format based on your module system:
 
@@ -380,7 +380,8 @@ TypeScript with `"module": "commonjs"` or `"node16"`/`"nodenext"` works without 
 
 | Version | Notes |
 |---|---|
-| 1.0.14 | Current. Examples use current model names. |
+| 1.0.15 | Current. A proxy URL must start with `https://` (`http://` only for localhost and loopback); redirects from the proxy are not followed; Google fail-open goes direct only when the request was never sent to TOLVYN, and its direct request carries no credentials from custom headers; a retry made by the client itself does not go direct; requires `openai` 4.63.0 or later. |
+| 1.0.14 | Examples use current model names. |
 | 1.0.13 | Fail-open fires only when TOLVYN was not reached (see [When fail-open triggers](#when-fail-open-triggers)); the direct request never carries an `X-Tolvyn-*` header. |
 | 1.0.9 – 1.0.12 | Earlier releases; the [changelog](https://github.com/tolvyn/tolvyn-nodejs/blob/main/CHANGELOG.md) starts at 1.0.13. |
 | 1.0.8 | Provider-aware fail-open — direct fallback uses the correct per-provider auth header and strips inbound TOLVYN auth; Google proxy URL double-slash fix. |
