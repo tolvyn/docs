@@ -53,11 +53,13 @@ No auth. Creates a tenant on the `free` plan and returns a JWT. Rate-limited per
 | `name` | string | yes | Display name |
 | `email` | string | yes | Must match `^[^@\s]+@[^@\s]+\.[^@\s]+$` |
 | `password` | string | yes | Minimum 8 characters |
+| `accept_terms` | boolean | yes | `true`: you accept the [Terms of Service](https://tolvyn.io/terms). TOLVYN records the version and the time |
+| `terms_version` | string | yes | The version of the Terms you accept: the "Last updated" date on the Terms page, `2026-03-24` |
 
 ```bash
 curl -X POST https://api.tolvyn.io/v1/auth/signup \
   -H "Content-Type: application/json" \
-  -d '{"name":"Alice","email":"alice@acme.com","password":"hunter2hunter2"}'
+  -d '{"name":"Alice","email":"alice@acme.com","password":"hunter2hunter2","accept_terms":true,"terms_version":"2026-03-24"}'
 ```
 
 ```json
@@ -69,7 +71,9 @@ curl -X POST https://api.tolvyn.io/v1/auth/signup \
 }
 ```
 
-Errors: `400 invalid_email`, `400 password_too_short`, `400 email_taken`, `429 rate_limited`.
+Errors: `400 invalid_email`, `400 password_too_short`, `400 email_taken`, `400 terms_not_accepted`, `400 terms_version_changed` (the Terms changed since you read them: read them again and send the current version), `429 rate_limited`.
+
+Accepting an invitation (`POST /v1/auth/accept-invite`) takes the same `accept_terms` and `terms_version`.
 
 ### `POST /v1/auth/login`
 
@@ -220,6 +224,20 @@ curl -X PUT https://api.tolvyn.io/v1/account \
 
 Soft-deletes the tenant (`status = 'cancelled'`) and revokes the calling JWT. Tenant data is retained for audit but the account cannot log in.
 
+### `POST /v1/account/transfer-ownership`
+
+Owner only. Makes an active admin of this account the owner; you become an admin. Both of you are signed out and
+receive an email, and the audit trail records `account.ownership_transferred`.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `user_id` | string | yes | The admin's id, from `GET /v1/users` |
+| `password` | string | yes | Your own password |
+
+Errors: `400 invalid_id`, `400 self_target`, `400 password_required`, `401 invalid_credentials`, `403` (not the owner),
+`404 not_found` (no such member on this account), `409 target_not_admin` (make them an admin first),
+`409 target_not_active`, `429 rate_limited` (too many wrong passwords).
+
 ### `PUT /v1/account/integrations/slack`
 
 | Field | Type | Required |
@@ -334,6 +352,10 @@ Lists every connection, without key material.
 
 `environment: null` means every environment.
 
+For a custom gateway, `query_param_names` lists its query parameters' names, sorted. Their values are never shown
+back, as a key never is. `base_url` is shown without a user name, a password or a query string;
+`base_url_redacted: true` means the stored base URL carried one of them.
+
 ### `POST /v1/connections`
 
 | Field | Type | Required | Description |
@@ -346,6 +368,14 @@ Lists every connection, without key material.
 | `account_ref` | string | no | Your own note: which provider account this is |
 
 A custom gateway also takes `base_url` (https), `auth_mode` (`bearer`, `header` or `none`), `auth_header`, `path_prefix`, `query_params`, and either `prices_as` (`openai`, `anthropic`, `google` or `deepseek`: whose catalogue prices its models) or `unpriced_by_design: true`.
+
+`query_params` holds at most 20 parameters, each with a name of 1-100 bytes and a value of at most 512 bytes, with no
+control characters; otherwise `400 invalid_query_params`. Its values are never shown back, only their names: to change
+one, send the whole set again. A `base_url` that carries a user name or password is refused with
+`400 base_url_has_credentials` (put the credential in `key`, which TOLVYN stores encrypted), and one that carries a
+query string with `400 base_url_has_query_params`, which names each parameter to move to `query_params`. A change to a
+connection whose stored base URL carries either is refused the same way until the base URL is corrected. Never put a
+credential in `path_prefix`.
 
 ```bash
 curl -X POST https://api.tolvyn.io/v1/connections \
@@ -419,6 +449,7 @@ All require JWT.
 | `team_id` | string | no | Scope the key to a team. It must be one of this account's teams; otherwise `400 invalid_team_id` |
 | `service_name` | string | no | Scope the key to a service |
 | `agent_id` | string | no | The agent every request made with this key is recorded under (1-100 characters). **Fixed for the key's life**: to change it, create a new key and revoke this one |
+| `expires_at` | string | no | When the key stops working, RFC 3339 (for example `2027-01-31T00:00:00Z`): at least an hour and at most three years ahead. Omit it for a key that does not expire. After it passes, TOLVYN answers the key with `401 api_key_expired` |
 
 ```bash
 curl -X POST https://api.tolvyn.io/v1/api-keys \
@@ -453,6 +484,7 @@ Lists keys without revealing key material.
     "name": "backend-prod",
     "environment": "production",
     "last_used_at": "2026-05-17T15:50:00Z",
+    "expires_at": null,
     "revoked_at": null,
     "created_at": "2026-05-17T14:00:00Z",
     "team_id": null,
@@ -462,7 +494,9 @@ Lists keys without revealing key material.
 ]
 ```
 
-`agent_id` is `null` for a key with no agent. `connection_map` lists the providers the key is bound to; every other provider uses the default connection for the key's environment.
+`agent_id` is `null` for a key with no agent. `connection_map` lists the providers the key is bound to; every other provider uses the default connection for the key's environment. `expires_at` is `null` for a key that does not expire. A key past its `expires_at` reads **Expired** in the Status
+column of the API Keys page, and every request made with it is answered `401 api_key_expired` ("This TOLVYN key
+expired at 2027-01-31T00:00:00Z. Create a new key."). `last_used_at` is when the key last authenticated a request, updated at most once a minute; `null` if it has never been used.
 
 ### `PUT /v1/api-keys/{id}/connections`
 
@@ -710,6 +744,12 @@ request asked for. `model_substituted` is `true` when the provider served a diff
 `false` when it served the same model (an alias resolving to its dated version, such as `gpt-4o` to `gpt-4o-2024-08-06`,
 is the same model), and `null` when either side is unknown, including on requests recorded before this field existed.
 The CSV export carries both, `requested_model` and `model_substituted`, after `agent_id`.
+
+**`status_label` says whose answer a status was.** Every request here reached the provider, so its status is the
+provider's: a `429` reads `Provider rate limit (OpenAI)`, a `5xx` `Provider error 503 (Google)`, and any other `4xx`
+`Provider refused the call: 400 (Anthropic)`. It is absent below 400. TOLVYN's own refusals (a budget, the plan quota,
+an account limit, a kill switch) never reach the provider, are not request rows, and are counted on Events by reason.
+The CSV export carries `status_label` as its last column.
 
 **`latency_provider_ms` and `latency_tolvyn_ms` split the time to the provider's first byte.** `latency_provider_ms` runs
 from the moment the provider had your whole request until its first response byte: the provider's own time.

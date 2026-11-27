@@ -272,7 +272,9 @@ You now have a working metered request. The next things to set up depend on your
 
 **Signup returns 400 with `password_too_short`** — passwords must be at least 12 characters. (`password_too_long` means over 72 bytes, which is the bcrypt limit.)
 
-**Request returns 401 with `invalid_key`** — your TOLVYN key is wrong, expired, or revoked. Check the prefix in **API Keys** matches the key you're using.
+**Request returns 401 with `invalid_key`** — your TOLVYN key is wrong or revoked. Check the prefix in **API Keys** matches the key you're using.
+
+**Request returns 401 with `api_key_expired`** — the key passed the expiry chosen when it was created; it reads **Expired** in **API Keys**. Create a new key and replace the old one wherever it is used.
 
 **Request returns 409 with `provider_credentials_missing`** — you have not added a provider key for the provider you're calling. Go back to Step 2.
 

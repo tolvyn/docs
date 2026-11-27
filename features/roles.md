@@ -29,6 +29,11 @@ A refused API call answers `403`, and changes nothing. The Budgets page hides it
 | Invite members and change their roles | admin |
 | Deactivate the kill switch | admin |
 | Billing and deleting the account | owner |
+| Making an admin the owner | owner |
+
+An account has one owner. The owner can make an active admin the owner, on the **Members** page (**Make owner**) or
+with `POST /v1/account/transfer-ownership`, confirming with their own password. The previous owner becomes an admin,
+both people are signed out and receive an email, and the change is recorded in the audit trail.
 
 ---
 
