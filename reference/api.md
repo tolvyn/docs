@@ -1007,6 +1007,29 @@ retired model from your historical usage. Without it, the list holds only models
 TOLVYN still offers; a retired model will usually be rejected by the upstream
 provider.
 
+A model's lifecycle comes with it, each field omitted when not set:
+
+- `replacement_model_id` is the model the provider names as the replacement.
+  Where the provider names a mode as well, `replacement_mode` gives it, for
+  example `reasoning.mode: pro`.
+- `retired_date_published` is given for a retired model. It is `false` when the
+  provider published no shutdown date: `deprecated_at` is then the time TOLVYN
+  stopped offering the model, not a provider's date.
+- `routed_to` names the model the provider serves in place of this one, since
+  `routed_since` (RFC 3339). TOLVYN records a request that names this model at the
+  price of the model the provider reports it served; the row's own rates follow
+  that model's, from the dates TOLVYN's notices give.
+
+```json
+{ "model_id": "o1-pro", "provider": "openai",
+  "deprecated_at": "2026-10-23T00:00:00Z", "retired_date_published": true,
+  "replacement_model_id": "gpt-5.6-sol", "replacement_mode": "reasoning.mode: pro" }
+{ "model_id": "gemini-3.7-flash", "provider": "google",
+  "routed_to": "gemini-3.8-flash", "routed_since": "2026-10-08T00:00:00Z" }
+```
+
+(Other fields left out.)
+
 ### `GET /v1/models/changes`
 
 Active pricing change notifications — models whose price changed in the last 30 days and which the tenant has used.
@@ -1014,6 +1037,9 @@ Active pricing change notifications — models whose price changed in the last 3
 ### `GET /v1/models/changes-history`
 
 Full history of pricing changes the tenant has acknowledged or dismissed.
+
+In both, a change's `notes` is written from the change itself (the model, what changed, from when, and the provider's
+page that states it), as is each `reason` on the Events page; an advance notice's `notes` is the notice's own text.
 
 ---
 
