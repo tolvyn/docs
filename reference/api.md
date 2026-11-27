@@ -932,6 +932,25 @@ Priced models with their current rates. Optional `?provider=` filters by provide
 omitted when not set, so treat all four as optional. `model_family` in particular is
 absent for most rows.
 
+A model its provider has scheduled to retire stays in the list until the date, with
+`retires_at` (RFC 3339, UTC) and, where the provider names one, `replacement_model_id`.
+A retirement takes effect at 00:00 UTC on the provider's shutdown date. TOLVYN schedules
+one only when the provider publishes a firm date, never an earliest-possible one.
+
+`rate_upper_bounds` lists the rates that are upper bounds. Where a provider prices two
+kinds of tokens differently and TOLVYN records them at one rate (for example text and
+image input), that rate is the higher of the two, so a cost recorded with it is not
+below the provider's published rate for any of these tokens, and may be above it.
+`retires_at`, `replacement_model_id` and
+`rate_upper_bounds` are omitted when not set, like the other optional fields:
+
+```json
+{ "model_id": "claude-sonnet-4-5", "provider": "anthropic",
+  "display_name": "Claude Sonnet 4 5",
+  "pricing_input_per_mtok": 3.0, "pricing_output_per_mtok": 15.0,
+  "retires_at": "2026-11-30T00:00:00Z", "replacement_model_id": "claude-sonnet-5-5" }
+```
+
 Models we have retired are **left out by default**. Add `?include_deprecated=true` to
 include them; on those rows `deprecated_at` is an RFC 3339 timestamp:
 
