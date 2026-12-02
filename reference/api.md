@@ -1336,11 +1336,13 @@ DeepSeek may answer as a different model name than the one you sent (for example
 |---|---|
 | `400 invalid_model_name` | The request's model name contains a NUL character or is not valid UTF-8. TOLVYN refused it before calling the provider |
 | `400 model_name_too_long` | The request's model name is longer than 100 characters. TOLVYN refused it before calling the provider |
+| `400 output_limit_required` | A call through a custom connection to a model that its priced-as catalogue does not hold sets no output limit, the connection has no maximum output, and a hard or approval budget applies. TOLVYN refused it before calling the provider; set the request's output limit, or the connection's maximum output on the **Providers** page. Sent with `x-should-retry: false` |
 | `401 missing_auth` | No TOLVYN key was sent |
 | `401 invalid_key` | The TOLVYN key is invalid or revoked |
 | `403 key_team_not_in_account` | The key is bound to a team that is not one of this account's teams. TOLVYN refused the request before calling the provider; create a new key bound to one of this account's teams, or with no team |
 | `409 provider_credentials_missing` | No provider key is configured for the requested provider. Add one on the **Providers** page, then send the request again |
-| `429 budget_exceeded` | A hard budget would be exceeded by this request |
+| `429 budget_exceeded` | A hard budget would be exceeded by this request. Sent with `x-should-retry: false` |
+| `429 budget_approval_required` | An approval-mode budget is at its cap; an approval request was created. Sent with `x-should-retry: false` |
 | `451 kill_switch_active` | A kill switch is active for the request's scope |
 | `503 tolvyn_unavailable` | TOLVYN was unavailable and did not forward the request; sent with the header `X-Tolvyn-Unavailable: 1`. The SDKs' fail-open triggers on this (a provider's own `503` comes without the header and does not) |
 

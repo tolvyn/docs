@@ -58,7 +58,17 @@ When `mode = "hard"`, requests are rejected at the proxy **before the provider i
 
 ### How the check works (reservation-based pre-pay)
 
-TOLVYN **estimates the cost of each request before sending it to the provider**. Input tokens are estimated from the request body size; output tokens use the `max_tokens` field from the request body, or `1000` if not set. A `max_tokens` above 2,147,483,647 is estimated at 2,147,483,647.
+TOLVYN **estimates the cost of each request before sending it to the provider**. The estimate is conservative on purpose: it counts the most the call can use, so that a call the budget admits is covered.
+
+- **Input:** one token for every byte of the request body (no token is shorter than a byte), plus 4,096 tokens for what the provider adds around the request. An inline audio part in a Google request is counted by its length, 25 tokens a second, instead of by its encoded bytes.
+- **Output:** the output limit the request sets, in the field its provider reads:
+  - OpenAI, and custom connections: `max_tokens`, `max_completion_tokens` or `max_output_tokens` (the largest, if more than one is set);
+  - Google: `generationConfig.maxOutputTokens`;
+  - Anthropic, DeepSeek and the others: `max_tokens` (Anthropic's API requires it on every call).
+- **No output limit set:** the model's maximum output, as its provider publishes it. For a model with no maximum recorded, TOLVYN uses the largest maximum it records for the model's provider, or for any provider if it records none for that one.
+- **A custom connection** to a model that its priced-as catalogue does not hold: the request's output limit; otherwise the connection's maximum output, which you set on the **Providers** page (`/providers`); otherwise, while a hard or approval budget applies, the call is refused with `400 output_limit_required` ([below](#a-custom-connection-with-no-maximum-output)).
+
+A limit above 10,000,000 tokens is taken for a mistake: the estimate then uses `max_tokens` if the request sets it, otherwise the model's maximum output. `max_tokens` is counted at most 2,147,483,647.
 
 Rather than comparing against the (lagging) recorded `current_spend`, the proxy **reserves** the estimate against the budget for the duration of the provider call, under a per-budget row lock. Concretely, for each hard budget it atomically:
 
@@ -70,7 +80,7 @@ The reservation is **released when the request finishes** (success, error, or pa
 
 If the budget check itself errors (a TOLVYN-side database failure), the request is **allowed through — TOLVYN fails open and never blocks a customer's AI call because of an internal error** (see [Fail-open](#fail-open)).
 
-When a request would breach the cap, the proxy returns **HTTP 429 Too Many Requests** before contacting the provider:
+When a request would breach the cap, the proxy returns **HTTP 429 Too Many Requests** before contacting the provider, with the header `x-should-retry: false`: the same request is refused the same way, so a client that retries automatically should not retry it.
 
 ```json
 {
@@ -80,11 +90,28 @@ When a request would breach the cap, the proxy returns **HTTP 429 Too Many Reque
   "limit_usd": "1000.00",
   "spent_usd": "990.20",
   "estimated_usd": "12.40",
-  "message": "Budget limit would be exceeded by this request. Contact your administrator."
+  "message": "Budget limit would be exceeded by this request. It sets no output limit, so TOLVYN reserved the model's maximum output (128000 tokens). Set max_completion_tokens to the most you need, and the reservation uses that instead. Contact your administrator.",
+  "reserved_output_tokens": 128000,
+  "output_limit_field": "max_completion_tokens"
 }
 ```
 
-The `estimated_usd` field shows the pre-flight estimate that triggered the block. Because the estimate is a heuristic, actual post-request spend may differ slightly — exact spend is recorded by `meterAndRecord` after the response completes.
+- `estimated_usd` is the conservative estimate that triggered the block; the cost recorded after a response counts the tokens the provider reports, and is usually lower.
+- `reserved_output_tokens` is the output the estimate assumed, and `output_limit_field` the request field that sets it for this provider. When the request set no output limit, setting that field to the most output you need lowers the estimate. When it did set one, the message names the limit and its field.
+
+### A custom connection with no maximum output
+
+A call through a custom connection to a model that its priced-as catalogue does not hold has no maximum output TOLVYN knows. If the request sets no output limit, the connection has no maximum output, and a hard or approval budget applies, the proxy returns **HTTP 400** before contacting the provider, with `x-should-retry: false`:
+
+```json
+{
+  "error": "output_limit_required",
+  "message": "This connection's model has no maximum output TOLVYN knows, so while a hard or approval budget applies a call through it must set its own output limit. Set max_tokens (or max_completion_tokens) on the request, or set the connection's maximum output in the dashboard under Providers (/providers).",
+  "output_limit_field": "max_tokens"
+}
+```
+
+Set the output limit on the request, or set the connection's **Maximum output** on the **Providers** page. With no hard or approval budget, nothing changes for these calls. A connection marked self-hosted and not priced is not affected.
 
 ### What does NOT count
 
@@ -125,11 +152,11 @@ Each budget tracks the last threshold it alerted for in its `settings.last_alert
 
 When `mode = "approval"`, the budget enforces **exactly like `hard` at its cap** — the request is rejected with HTTP 429 and the provider is never called — but with one addition: the proxy records a **pending approval request** so an administrator can grant a bounded, time-boxed cap extension instead of editing the budget.
 
-This is *not* a request queue. The blocked request is not stored or replayed; the caller receives a 429 and should retry later. An approval simply raises the effective cap for a while.
+This is *not* a request queue. The blocked request is not stored or replayed; the caller receives a 429 with `x-should-retry: false`, so a client that retries automatically should not retry it, and can send it again once an approval is granted. An approval simply raises the effective cap for a while.
 
 ### What the proxy returns
 
-Status: **HTTP 429 Too Many Requests**.
+Status: **HTTP 429 Too Many Requests**, with the header `x-should-retry: false`.
 
 ```json
 {
@@ -139,7 +166,9 @@ Status: **HTTP 429 Too Many Requests**.
   "scope": "team",
   "limit_usd": "1000.00",
   "estimated_usd": "12.40",
-  "message": "Budget cap reached. An approval request has been created — an administrator must approve to continue."
+  "message": "Budget cap reached. An approval request has been created — an administrator must approve to continue. It sets no output limit, so TOLVYN reserved the model's maximum output (128000 tokens). Set max_completion_tokens to the most you need, and the reservation uses that instead.",
+  "reserved_output_tokens": 128000,
+  "output_limit_field": "max_completion_tokens"
 }
 ```
 

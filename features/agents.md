@@ -210,7 +210,7 @@ Response:
 
 Identical behavior to team and service budgets — see [Budgets → Hard mode](budgets.md#hard-mode) for the full details.
 
-**Hard mode:** when `current_spend >= amount`, the proxy rejects matching requests with:
+**Hard mode:** when a request's estimated cost would take the budget past its amount, the proxy rejects it before the provider is called, with:
 
 ```
 HTTP 429 Too Many Requests
@@ -222,8 +222,11 @@ HTTP 429 Too Many Requests
   "budget_id": "e5f8a1b2-...",
   "scope": "agent",
   "limit_usd": "100.00",
-  "spent_usd": "100.50",
-  "message": "Budget limit reached. Contact your administrator."
+  "spent_usd": "99.90",
+  "estimated_usd": "0.42",
+  "message": "Budget limit would be exceeded by this request. It reserves 4000 output tokens, the limit set in max_completion_tokens. Contact your administrator.",
+  "reserved_output_tokens": 4000,
+  "output_limit_field": "max_completion_tokens"
 }
 ```
 
