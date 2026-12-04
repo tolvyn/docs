@@ -1,11 +1,12 @@
 # Metering Accuracy
 
-How TOLVYN measures cost — where it's exact, where it's approximate, and which direction the error goes. The rule: **TOLVYN may under-count, but it never over-charges**, and this page tells you where.
+How TOLVYN measures cost — where it's exact, where it's approximate, and which direction the error goes. Only the answer to a model call is metered; every other call is recorded at $0 (see [Calls that are not model calls](#calls-that-are-not-model-calls)). Where TOLVYN cannot read the provider's own count, the request says so, and this page lists each case.
 
 ## Precision
 
 - Costs are tracked in **microdollars** (1 USD = 1,000,000 µ$) using integer/decimal math — no floating-point drift.
 - Per request, each token bucket (input, output, cached read, cache write) is priced at the model's published per-million-token rate and summed.
+- Anthropic's 1-hour cache writes are priced at their own rate, and a request whose input is above a model's long-context boundary is priced at that model's long-context rates.
 
 ## Where metering is exact
 
@@ -19,12 +20,25 @@ A usage count a gateway reports below 0 or above 2,147,483,647 is not used: the 
 
 Every answer is passed to you whole and unchanged, whatever its size. For metering, TOLVYN keeps the first and the last megabyte of an answer; an answer of 2 MB or less is metered whole. For a larger answer, the counts come from the provider's usage report in those parts, which is where OpenAI, Anthropic, Google and DeepSeek put it, and the request is tagged `answer_over_limit` with the answer's size in bytes. When the usage report is not in those parts, the request is still recorded: its counts are estimated from the request and from the answer's size, marked estimated, and tagged the same way. An estimate can be above or below what the provider counts.
 
-## Where it currently under-counts (never over-charges)
+## Where it currently under-counts
 
-- **1-hour cache writes** and **>200k long-context** requests are billed at the **base rate** today. Providers charge a premium for these tiers; TOLVYN has the premium rates staged but **not yet switched on in production**, so these specific usages are slightly under-counted until they are. (When enabled, they only ever *raise* the recorded cost toward the true rate.)
-- **Batch API** submissions are asynchronous: a submission returns a job id with no per-request usage, so it is recorded at **$0 and explicitly tagged as unmetered** — identifiable in your data, not a silent gap. The (discounted) batch usage itself is not metered.
+- **Batch usage.** The tokens a batch job uses, which the provider bills at its batch price, are not recorded. Each submission (OpenAI, Anthropic, Gemini) is recorded at $0 and tagged `batch_unmetered`, so it can be found in your data. An OpenAI fine-tuning job or eval run is a submission of the same kind: its cost arrives after the call returns, so it is recorded and refused the same way.
+- **Background responses.** An OpenAI response created with `background: true`, or any call sent with `background: true` through a custom connection, is recorded when it is created, from an estimate, because its answer then carries no usage; it is tagged `background_unmetered`. Fetching it later is not recorded. Its cost is under-counted.
+- **Gemini context cache storage.** Creating a context cache is metered: the tokens it caches are priced once, at the model's standard input rate, as Google bills them. Changing a cache's lifetime (its TTL or expiry time) is a free call: Google bills no tokens for it, so the usage its answer repeats is not recorded again. The storage Google bills per hour while the cache lives is not recorded; each creation is tagged `cache_storage_unmetered`, so it can be found in your data.
 
-In every case the error is one-directional — toward under-counting — so TOLVYN never bills you for more than you used.
+**A budget cannot cap a batch submission or a background response.** Their cost arrives after the call returns. So while a hard or approval budget applies to a request, TOLVYN refuses a batch submission (a fine-tuning job and an eval run included) and a background response before they reach the provider, with HTTP 400, the error `async_usage_not_capped` and `x-should-retry: false`. Send the requests as ordinary calls, or run them where only a soft budget applies. Under a soft budget, or none, they pass, tagged as above, and their cost is under-counted.
+
+A model TOLVYN cannot price is recorded with its cost left empty and charged to your budgets at the highest rate the provider can bill, so your budgets still count it while the price is missing.
+
+## Calls that are not model calls
+
+Only the answer to a model call is metered: a chat completion, a response, a message, a Gemini `generateContent` or embedding call, an image, audio or video generation, and the creation of a Gemini context cache. Every other call that passes through TOLVYN is recorded at **$0**, with usage source `free`, no tokens, and the tags `unpriced: free_endpoint` and `call_kind`. That includes listing models, counting tokens, OpenAI moderations, uploading, listing or reading files, checking or cancelling a batch job and downloading its results, fetching or deleting a stored response or chat completion, and reading a Gemini context cache, changing its lifetime or deleting it. Such a call is not charged to any budget and raises no alert. It still counts as one request toward your plan's included requests, and a hard budget that has reached its amount refuses it, as it refuses every call.
+
+Fetching a stored response or chat completion does not record its usage again: the call that created it was recorded.
+
+A call TOLVYN does not recognise is checked against your budgets before it reaches the provider, as any call is. If its answer reports the provider's token usage, comes as a stream, or is larger than the part TOLVYN keeps, it is metered as a model call; if not, it is recorded at $0 as above, tagged `call_kind: unlisted`. Only a `GET`, `HEAD` or `DELETE` is recorded at $0 for its method alone: a request with any other method, or with a method-override header, is treated as a `POST`.
+
+A request whose path holds an encoded `?`, `#` or `%` (`%3F`, `%23`, `%25`) is refused before it reaches the provider, with HTTP 400, the error `ambiguous_path` and `x-should-retry: false`: the provider would read a different path from the one TOLVYN meters. Send the path without them.
 
 ## Gemini audio, speech and embeddings
 
@@ -42,7 +56,7 @@ Upload your provider invoices and TOLVYN reconciles its metered spend against th
 
 ## "Why does my call show $0.0000?"
 
-The dashboard shows costs to four decimal places. A cheap model or a single small call can cost only a few microdollars — below $0.0001 — so it **rounds to `$0.0000` in the UI even though it was metered**. The stored value is exact (microdollar precision), and usage analytics sum the exact figures, not the rounded display.
+The dashboard shows costs to four decimal places. A cheap model or a single small call can cost only a few microdollars — below $0.0001 — so it **rounds to `$0.0000` in the UI even though it was metered**. The stored value is exact (microdollar precision), and usage analytics sum the exact figures, not the rounded display. A call that is not a model call shows `$0.0000` because it is $0: its usage source is `free`.
 
 ## Served-model names
 

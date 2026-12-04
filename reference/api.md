@@ -1334,6 +1334,8 @@ DeepSeek may answer as a different model name than the one you sent (for example
 
 | Status | Meaning |
 |---|---|
+| `400 ambiguous_path` | The request's path holds an encoded `?`, `#` or `%` (`%3F`, `%23`, `%25`), so the provider would read a different path from the one TOLVYN meters. TOLVYN refused it before calling the provider. Sent with `x-should-retry: false` |
+| `400 async_usage_not_capped` | A batch submission (an OpenAI fine-tuning job or eval run included), or a call with `background: true`, while a hard or approval budget applies: its cost arrives after the call returns, so no budget can hold it. TOLVYN refused it before calling the provider; send it as an ordinary call, or where only a soft budget applies. Sent with `x-should-retry: false` |
 | `400 invalid_model_name` | The request's model name contains a NUL character or is not valid UTF-8. TOLVYN refused it before calling the provider |
 | `400 model_name_too_long` | The request's model name is longer than 100 characters. TOLVYN refused it before calling the provider |
 | `400 output_limit_required` | A call through a custom connection to a model that its priced-as catalogue does not hold sets no output limit, the connection has no maximum output, and a hard or approval budget applies. TOLVYN refused it before calling the provider; set the request's output limit, or the connection's maximum output on the **Providers** page. Sent with `x-should-retry: false` |
