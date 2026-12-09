@@ -15,6 +15,7 @@ Every endpoint that TOLVYN exposes.
 | Operator auth | `Authorization: Bearer <TOLVYN_OPERATOR_TOKEN>` on `/v1/operator/*` |
 | Public endpoints | `GET /health`, `GET /v1/public/cost-index` — no auth |
 | Error format | `{"error":"<code>","message":"<human-readable description>"}` |
+| Ids | Every id is a UUID. An `{id}` in a path that is not one is `404 not_found`, answered before the token is read (`DELETE /v1/kill/{id}` answers its own error, below). An id in the body that is not one is `400 invalid_id`, unless the endpoint names its own error (`400 invalid_team_id`) |
 | Timestamps | RFC 3339 UTC (`2026-05-17T15:51:38Z`) |
 | Pagination | `?limit=<n>&offset=<n>` on list endpoints; defaults vary |
 | Date filters | `?from=2026-04-01&to=2026-05-01` on usage/ledger/audit endpoints |
@@ -454,7 +455,7 @@ All require JWT.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `name` | string | yes | Human label |
-| `environment` | string | no | `production` (default) or `test` — controls `tlv_live_` vs `tlv_test_` prefix |
+| `environment` | string | no | `production` (default), `development` or `test`: a `production` key starts `tlv_live_`, the other two `tlv_test_`. Anything else is `400 invalid_environment` |
 | `team_id` | string | no | Scope the key to a team. It must be one of this account's teams; otherwise `400 invalid_team_id` |
 | `service_name` | string | no | Scope the key to a service |
 | `agent_id` | string | no | The agent every request made with this key is recorded under (1-100 characters). **Fixed for the key's life**: to change it, create a new key and revoke this one |
@@ -1267,12 +1268,18 @@ curl -N https://api.tolvyn.io/v1/stream/tail \
 ```
 
 ```
+data: {"type":"streams","open":1,"limit":10}
+
 data: {"type":"request","id":"...","provider":"openai","model_id":"gpt-4o","cost_microdollars":8400,"team":"backend","service":"summarizer","status_code":200,"latency_ms":412,"created_at":"2026-05-17T15:48:00Z"}
 
 data: {"type":"heartbeat"}
 ```
 
+The first event says how many of the account's live-tail streams are open, this one included, and the most it may hold: 10. One more is answered `429 too_many_streams` with a `Retry-After` header in seconds: close a stream, or retry then.
+
 A `heartbeat` event is emitted every 15 seconds so intermediate proxies do not close the connection.
+
+The stream ends when your session does, and its last event is `{"type":"session_ended"}`: within 15 seconds after you sign out, change or reset your password, are removed from the account or have your role changed; within 45 seconds after the account is suspended or closed; and when the token the stream was opened with expires. Sign in again and reconnect.
 
 ---
 
