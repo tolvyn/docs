@@ -4,6 +4,11 @@ The TOLVYN AI Cost Index is a public dataset of average AI request costs by prov
 
 Free to query. No authentication. Apache 2.0 data license.
 
+> **Paused.** The AI Cost Index is paused while we change how figures are combined. No figure is published. `GET /v1/public/cost-index` answers `200` with `"paused": true`, that message, and
+> empty `data` and `summary`. The floor of three tenants described below did not stop two contributors who compare
+> their own figures with a published one from working out a third's; the index returns only under a stronger rule.
+> Turning data sharing on or off still works and needs the admin or owner role.
+
 ---
 
 ## What it is
@@ -48,6 +53,7 @@ The collection query aggregates the `requests` table grouped by `(provider, mode
 - Tenants with `status = 'active'`
 - Tenants where `(settings->>'data_share_enabled')::boolean IS TRUE` — **an explicit opt-in. A tenant who has never touched the setting is excluded.**
 - Buckets with `COUNT(DISTINCT tenant_id) >= 3` (k-anonymity floor)
+- Requests through a built-in provider: a custom gateway's requests (`provider = 'custom'`) are never collected or served
 
 ---
 
@@ -110,7 +116,7 @@ The migration is explicit: **no RLS on this table because it has no tenant data*
 | Per-request `request_id` | Not preserved through aggregation |
 | Cost per individual tenant | Only the sum across ≥ 3 tenants is retained |
 
-You cannot recover a single tenant's spend from any combination of `aggregate_metadata` rows. The bucket grouping (`provider`, `model_id`, `model_family`) and the k-anonymity floor make tenant re-identification impractical from the published rows. **The floor is a re-identification control and not a consent mechanism**, and the two are not substitutes — which is why contributing is opt-in.
+The floor alone does not stop re-identification: when exactly three tenants contribute to a bucket, two of them who compare their own requests and spend with the published figures can work out the third's. That is why the index is paused (see the top of this page). **The floor is a re-identification control and not a consent mechanism**, and the two are not substitutes — which is why contributing is opt-in.
 
 ---
 
@@ -139,6 +145,8 @@ COALESCE((settings->>'data_share_enabled')::boolean, false)
 **Account → Data & Privacy → Contribute to AI Cost Index** → toggle on.
 
 ### Turn it on or off via API
+
+As an admin or owner (`403 insufficient_role` for any other role):
 
 ```bash
 curl -X PUT https://api.tolvyn.io/v1/account/settings/data-share \
@@ -227,9 +235,7 @@ Use the per-MTok rates from each provider's pricing page when you're estimating 
 
 ### Why the floor is 3 tenants
 
-A floor of 3 is the smallest number where averages cannot trivially reveal individual contributions. With 2 tenants in a bucket, the publication of the average + total + max would let either tenant infer the other's exact spend. With 3+, it's statistically infeasible without external information.
-
-3 is a deliberate trade-off between utility (more data points published) and privacy (more contributors needed per bucket). Tightening to 10 would suppress nearly all niche-model data points. Loosening to 2 would weaken anonymity. 3 is the established minimum in differential privacy research for aggregate publishing.
+With 2 tenants in a bucket, either could infer the other's exact spend from the published figures, so buckets below 3 were never published. A floor of 3 is not enough on its own: with exactly 3, two contributors who combine what they know can infer the third's. The index is paused until it publishes under a stronger rule.
 
 ### Update cadence
 

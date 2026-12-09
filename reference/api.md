@@ -250,7 +250,7 @@ Removes the Slack webhook from `settings`.
 
 ### `PUT /v1/account/settings/data-share`
 
-Turn contribution of anonymized aggregate metadata to the public AI Cost Index on or off. **It is off by default** — a tenant who has never called this is not contributing.
+Turn contribution of anonymized aggregate metadata to the public AI Cost Index on or off. **It is off by default** — a tenant who has never called this is not contributing. Admin or owner (`403 insufficient_role` otherwise).
 
 | Field | Type | Required |
 |---|---|---|
@@ -376,6 +376,15 @@ one, send the whole set again. A `base_url` that carries a user name or password
 query string with `400 base_url_has_query_params`, which names each parameter to move to `query_params`. A change to a
 connection whose stored base URL carries either is refused the same way until the base URL is corrected. Never put a
 credential in `path_prefix`.
+
+Text fields hold no control characters: `account_ref` at most 200 characters (`400 invalid_account_ref`),
+`path_prefix` starting with `/` (`400 invalid_path_prefix`), `key` (`400 invalid_key`), and `auth_header` a header
+name of 1-100 letters, digits or ``!#$%&'*+-.^_`|~`` (`400 invalid_auth_header`).
+
+**Headers TOLVYN never forwards.** No provider or gateway receives these from your request:
+your TOLVYN key; `Cookie` and `Proxy-Authorization`; the address headers `Forwarded`,
+`X-Forwarded-*`, `X-Real-IP`, `True-Client-IP`, `CF-*` and `CDN-Loop`; and every `X-Tolvyn-*` header. A gateway
+that logged `X-Forwarded-For` from TOLVYN's calls no longer receives it.
 
 ```bash
 curl -X POST https://api.tolvyn.io/v1/connections \
@@ -1357,6 +1366,9 @@ All other responses pass through from the provider unchanged.
 ### `GET /v1/public/cost-index`
 
 No auth, CORS open. Aggregate AI cost data contributed by the tenants who have explicitly turned data sharing on (k-anonymity threshold: 3 tenants).
+
+**Paused.** While the index is paused this answers `200` with `"paused": true`, the message "The AI Cost Index is paused while we change how figures are combined. No figure is published.",
+and empty `data` and `summary`. See [AI Cost Index](../features/cost-index.md).
 
 Query parameters (all optional):
 

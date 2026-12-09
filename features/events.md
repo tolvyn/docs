@@ -24,7 +24,9 @@ the rest of the dashboard always agree.
 | TOLVYN incident | An incident at TOLVYN, with its cause and post-mortem |
 
 Filter by type, provider, model, agent or service. **Export CSV** downloads the same list with what each event meant
-for you; every export is recorded in your audit trail.
+for you; every export is recorded in your audit trail. As on Requests, CSV export needs Starter or higher (`402`
+otherwise), and a read-only member can export only while an admin has turned on
+[Read-only members can export CSV](roles.md#read-only-members-can-export-csv) (`403 csv_export_restricted` otherwise).
 
 ---
 

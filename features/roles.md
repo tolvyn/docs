@@ -9,6 +9,7 @@ This page says what a read-only member can and cannot do, because that is the ro
 ## What a read-only member can do
 
 - **See the account.** Dashboards, usage, requests, budgets, alerts, savings, agents, teams and the pricing changes that affect you.
+- **See how the account is set up.** Members, API keys, connections and provider keys, webhooks and their deliveries, kill switches, events and the audit trail.
 - **View the ledger, one page at a time, and verify it.** `GET /v1/ledger` and `GET /v1/ledger/verify` work for every role. Verifying checks every hash in the chain.
 - **Complete their own onboarding.** See [Onboarding is per user](#onboarding-is-per-user).
 - **Export CSV, if an admin has allowed it.** See [the setting](#read-only-members-can-export-csv). It is off by default.
@@ -21,14 +22,17 @@ A refused API call answers `403`, and changes nothing. The Budgets page hides it
 |---|---|
 | Create, edit or delete budgets and spend quotas | write |
 | Acknowledge alerts, approve or deny budget approvals, dismiss savings | write |
+| Send a test alert | write |
 | Upload or delete reconciliation runs | write |
 | Activate the kill switch | write |
 | Download an [evidence package](evidence-packages.md) | admin |
 | Export CSV, while the setting is off | write |
 | Change account settings, API keys, provider keys, teams, webhooks and integrations | admin |
+| Turn [AI Cost Index](cost-index.md) data sharing on or off | admin |
+| See invoices | admin |
 | Invite members and change their roles | admin |
 | Deactivate the kill switch | admin |
-| Billing and deleting the account | owner |
+| Subscribe, change or cancel the plan, and delete the account | owner |
 | Making an admin the owner | owner |
 
 An account has one owner. The owner can make an active admin the owner, on the **Members** page (**Make owner**) or
@@ -39,7 +43,7 @@ both people are signed out and receive an email, and the change is recorded in t
 
 ## "Read-only members can export CSV"
 
-This setting decides whether read-only members can export CSV from **Requests** and **Ledger Verify**.
+This setting decides whether read-only members can export CSV from **Requests**, **Events** and **Ledger Verify**.
 
 - **Off by default.** With it off, a read-only member's export answers `403` with the error `csv_export_restricted`.
 - **Who can change it:** admins and owners, on the **Account** page, under **Data export**.
