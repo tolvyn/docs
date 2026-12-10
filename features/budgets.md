@@ -68,6 +68,8 @@ TOLVYN **estimates the cost of each request before sending it to the provider**.
 - **No output limit set:** the model's maximum output, as its provider publishes it. For a model with no maximum recorded, TOLVYN uses the largest maximum it records for the model's provider, or for any provider if it records none for that one.
 - **A custom connection** to a model that its priced-as catalogue does not hold: the request's output limit; otherwise the connection's maximum output, which you set on the **Providers** page (`/providers`); otherwise, while a hard or approval budget applies, the call is refused with `400 output_limit_required` ([below](#a-custom-connection-with-no-maximum-output)).
 
+- **The rate:** the highest the request can be charged. A request that asks for a faster service tier is estimated at that tier's rate. An OpenAI project can be set to use Fast by default, so an OpenAI request that names no `service_tier` is estimated at the model's Fast rate; send `service_tier: "default"` to estimate it at the standard rate. A discounted tier (Flex) is estimated at the standard rate, and the discount is recorded once the provider confirms it. A prompt that may be written to the provider's cache is estimated at the cache-write rate.
+
 A limit above 10,000,000 tokens is taken for a mistake: the estimate then uses `max_tokens` if the request sets it, otherwise the model's maximum output. `max_tokens` is counted at most 2,147,483,647.
 
 Rather than comparing against the (lagging) recorded `current_spend`, the proxy **reserves** the estimate against the budget for the duration of the provider call, under a per-budget row lock. Concretely, for each hard budget it atomically:
@@ -98,6 +100,7 @@ When a request would breach the cap, the proxy returns **HTTP 429 Too Many Reque
 
 - `estimated_usd` is the conservative estimate that triggered the block; the cost recorded after a response counts the tokens the provider reports, and is usually lower.
 - `reserved_output_tokens` is the output the estimate assumed, and `output_limit_field` the request field that sets it for this provider. When the request set no output limit, setting that field to the most output you need lowers the estimate. When it did set one, the message names the limit and its field.
+- When the estimate uses a faster service tier's rate, the message says which, and how to ask for the standard one.
 
 ### A custom connection with no maximum output
 

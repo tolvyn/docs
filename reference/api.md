@@ -1050,6 +1050,8 @@ Full history of pricing changes the tenant has acknowledged or dismissed.
 
 In both, a change's `notes` is written from the change itself (the model, what changed, from when, and the provider's
 page that states it), as is each `reason` on the Events page; an advance notice's `notes` is the notice's own text.
+A change whose `model_id` is `*ALL*` is about every model of its provider that it names; its `notes` is also the notice's
+own text.
 
 ---
 

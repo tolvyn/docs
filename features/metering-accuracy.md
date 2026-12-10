@@ -6,7 +6,22 @@ How TOLVYN measures cost — where it's exact, where it's approximate, and which
 
 - Costs are tracked in **microdollars** (1 USD = 1,000,000 µ$) using integer/decimal math — no floating-point drift.
 - Per request, each token bucket (input, output, cached read, cache write) is priced at the model's published per-million-token rate and summed.
-- Anthropic's 1-hour cache writes are priced at their own rate, and a request whose input is above a model's long-context boundary is priced at that model's long-context rates.
+- A request whose input is above a model's long-context boundary is priced at that model's long-context rates.
+- Prompt-cache writes are priced at the provider's write rate: Anthropic's 5-minute and 1-hour writes, and, on GPT-5.6 and later, OpenAI's 30-minute and 12-hour writes. Where an OpenAI model has no write rate, the tokens written are priced as input.
+- Tokens Gemini counts for tool use are priced as input.
+
+## Service tiers
+
+A request is recorded at the rate of the tier the provider says served it: OpenAI Fast (also called priority), Flex and Ultrafast, Anthropic fast mode, and Gemini Priority and Flex. A tier TOLVYN has no rate for is recorded at the standard rate and tagged `tier_unpriced`, with the tier's name. Anthropic's Priority Tier, which is sold by commitment, is recorded that way.
+
+| Tag | What it says |
+|---|---|
+| `requested_mode` | the tier the request asked for |
+| `served_mode` | the tier the provider says served it |
+| `mode_not_honoured` | the provider served another tier than the one asked for |
+| `tier_unpriced` | a tier TOLVYN has no rate for: the cost is the standard rate's |
+
+Requests recorded before {MS_DATE} keep the cost they were recorded with: until then, service tiers were recorded at the standard rate, OpenAI's cache writes at the input rate, and Gemini's tool-use tokens not at all.
 
 ## Where metering is exact
 
@@ -23,7 +38,7 @@ Every answer is passed to you whole and unchanged, whatever its size. For meteri
 ## Where it currently under-counts
 
 - **Batch usage.** The tokens a batch job uses, which the provider bills at its batch price, are not recorded. Each submission (OpenAI, Anthropic, Gemini) is recorded at $0 and tagged `batch_unmetered`, so it can be found in your data. An OpenAI fine-tuning job or eval run is a submission of the same kind: its cost arrives after the call returns, so it is recorded and refused the same way.
-- **Background responses.** An OpenAI response created with `background: true`, or any call sent with `background: true` through a custom connection, is recorded when it is created, from an estimate, because its answer then carries no usage; it is tagged `background_unmetered`. Fetching it later records no usage: the fetch is a $0 call (below). Its cost is under-counted.
+- **Background responses.** An OpenAI response created with `background: true`, or any call sent with `background: true` through a custom connection, is recorded when it is created, from an estimate, because its answer then carries no usage; it is tagged `background_unmetered`. One that is streamed, and read to its end, is metered from the stream instead. Fetching it later records no usage: the fetch is a $0 call (below). Its cost is under-counted.
 - **Gemini context cache storage.** Creating a context cache is metered: the tokens it caches are priced once, at the model's standard input rate, as Google bills them. Changing a cache's lifetime (its TTL or expiry time) is a free call: Google bills no tokens for it, so the usage its answer repeats is not recorded again. The storage Google bills per hour while the cache lives is not recorded; each creation is tagged `cache_storage_unmetered`, so it can be found in your data.
 
 **A budget cannot cap a batch submission or a background response.** Their cost arrives after the call returns. So while a hard or approval budget applies to a request, TOLVYN refuses a batch submission (a fine-tuning job and an eval run included) and a background response before they reach the provider, with HTTP 400, the error `async_usage_not_capped` and `x-should-retry: false`. Send the requests as ordinary calls, or run them where only a soft budget applies. Under a soft budget, or none, they pass, tagged as above, and their cost is under-counted.
