@@ -151,8 +151,8 @@ Budget/enforcement checks are themselves fail-open: a TOLVYN-side error never bl
 |---|---|---|
 | Free | 10,000 | None (blocks at the limit) |
 | Starter | 250,000 | None (blocks at the limit) |
-| Growth | 2,000,000 | Charged per request beyond the included amount |
-| Scale | 10,000,000 | Charged per request beyond the included amount |
+| Growth | 2,000,000 | Need more? Talk to us before you reach it. |
+| Scale | 10,000,000 | Need more? Talk to us before you reach it. |
 | Enterprise | Set by contract | Custom |
 
 The Free plan needs no credit card. See [app.tolvyn.io](https://app.tolvyn.io) for current pricing and to upgrade.

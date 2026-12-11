@@ -21,7 +21,7 @@ A request is recorded at the rate of the tier the provider says served it: OpenA
 | `mode_not_honoured` | the provider served another tier than the one asked for |
 | `tier_unpriced` | a tier TOLVYN has no rate for: the cost is the standard rate's |
 
-Requests recorded before {MS_DATE} keep the cost they were recorded with: until then, service tiers were recorded at the standard rate, OpenAI's cache writes at the input rate, and Gemini's tool-use tokens not at all.
+Requests recorded before 11 December 2026 (UTC) keep the cost they were recorded with: until then, service tiers were recorded at the standard rate, OpenAI's cache writes at the input rate, and Gemini's tool-use tokens not at all.
 
 ## Where metering is exact
 
