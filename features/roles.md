@@ -29,6 +29,7 @@ A refused API call answers `403`, and changes nothing. The Budgets page hides it
 | Export CSV, while the setting is off | write |
 | Change account settings, API keys, provider keys, teams, webhooks and integrations | admin |
 | Turn [AI Cost Index](cost-index.md) data sharing on or off | admin |
+| Send a **Talk to us** request about a plan | admin |
 | See invoices | admin |
 | Invite members and change their roles | admin |
 | Deactivate the kill switch | admin |
