@@ -11,5 +11,6 @@ from TOLVYN comes from a person's own address.
 | Spend alerts: budget thresholds, cost anomalies, model changes, attribution conflicts, price notices | alerts@tolvyn.io | support@tolvyn.io |
 | The weekly digest, for owners who turned it on | digest@tolvyn.io | support@tolvyn.io |
 
-Questions about using TOLVYN go to support@tolvyn.io; about plans and buying more, to sales@tolvyn.io. If an automated email
-says it is from TOLVYN and comes from any other address, forward it to security@tolvyn.io.
+Questions about using TOLVYN go to support@tolvyn.io; about plans and buying more, to sales@tolvyn.io, or use **Talk to
+us** on the Account page: it sends your request to us and shows the address we will reply to. If an automated email says
+it is from TOLVYN and comes from any other address, forward it to security@tolvyn.io.
