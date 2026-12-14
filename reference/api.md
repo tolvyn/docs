@@ -738,6 +738,7 @@ Paginated request log. Accepts `?limit`, `?offset`, `?status`. Returns `?format=
       "latency_total_ms": 412,
       "latency_tolvyn_ms": 6,
       "latency_provider_ms": 380,
+      "audio_seconds": null,
       "status_code": 200,
       "team_id": "b3e2c8a4-...",
       "service_name": "summarizer"
@@ -759,15 +760,19 @@ The CSV export carries both, `requested_model` and `model_substituted`, after `a
 provider's: a `429` reads `Provider rate limit (OpenAI)`, a `5xx` `Provider error 503 (Google)`, and any other `4xx`
 `Provider refused the call: 400 (Anthropic)`. It is absent below 400. TOLVYN's own refusals (a budget, the plan quota,
 an account limit, a kill switch) never reach the provider, are not request rows, and are counted on Events by reason.
-The CSV export carries `status_label` as its last column.
+The CSV export carries `status_label` after the two latency columns.
 
 **`latency_provider_ms` and `latency_tolvyn_ms` split the time to the provider's first byte.** `latency_provider_ms` runs
 from the moment the provider had your whole request until its first response byte: the provider's own time.
 `latency_tolvyn_ms` is the rest: TOLVYN's own work before the call, plus opening the connection to the provider and
 sending the request. The two add up to the time to the provider's first byte. Both are `null` when they were not
 measured, including on requests recorded before these fields existed; `null` is never shown as 0. The CSV export carries
-them as its last two columns, `latency_tolvyn_ms` and `latency_provider_ms`, and the dashboard's Requests page shows
+them, `latency_tolvyn_ms` then `latency_provider_ms`, before `status_label`, and the dashboard's Requests page shows
 `latency_tolvyn_ms` as **TOLVYN time**, with the split on hover.
+
+**`audio_seconds` is the length of an OpenAI audio upload's recording,** in seconds, when its answer reported no
+tokens: the seconds OpenAI reported, or else the recording's own length, read from the file. It is `null` for every
+other request. The CSV export carries it as its last column.
 
 **`cost_microdollars` is `null`, and `cost_usd` is `"unpriced"`, when TOLVYN could not read the price for a request.**
 The request was served and nothing was billed for it. It is never shown as $0. Every export of request rows writes an

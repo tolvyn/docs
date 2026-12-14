@@ -70,6 +70,10 @@ TOLVYN **estimates the cost of each request before sending it to the provider**.
 
 - **The rate:** the highest the request can be charged. A request that asks for a faster service tier is estimated at that tier's rate. An OpenAI project can be set to use Fast by default, so an OpenAI request that names no `service_tier` is estimated at the model's Fast rate; send `service_tier: "default"` to estimate it at the standard rate. A cheaper tier (Flex) is estimated at the standard rate, and recorded at its own once the provider says it served the request on it. A prompt that may be written to the provider's cache is estimated at the cache-write rate.
 
+- **An audio upload to OpenAI** (a transcription or a translation) is estimated by the recording's length, not its bytes, at the most OpenAI can bill for that length. A recording whose length cannot be read is estimated by its size.
+- **A text-to-speech call to OpenAI** is estimated at $0.00003 for each character of its text and instructions, and charged that.
+- **More than one answer** (`n`, `best_of`, `candidateCount`): the output is estimated once for each answer asked for.
+
 A limit above 10,000,000 tokens is taken for a mistake: the estimate then uses `max_tokens` if the request sets it, otherwise the model's maximum output. `max_tokens` is counted at most 2,147,483,647.
 
 Rather than comparing against the (lagging) recorded `current_spend`, the proxy **reserves** the estimate against the budget for the duration of the provider call, under a per-budget row lock. Concretely, for each hard budget it atomically:
