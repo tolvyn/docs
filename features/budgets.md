@@ -64,6 +64,7 @@ TOLVYN **estimates the cost of each request before sending it to the provider**.
 - **Output:** the output limit the request sets, in the field its provider reads:
   - OpenAI, and custom connections: `max_tokens`, `max_completion_tokens` or `max_output_tokens` (the largest, if more than one is set);
   - Google: `generationConfig.maxOutputTokens`;
+  - DeepSeek's Responses API: `max_output_tokens`;
   - Anthropic, DeepSeek and the others: `max_tokens` (Anthropic's API requires it on every call).
 - **No output limit set:** the model's maximum output, as its provider publishes it. For a model with no maximum recorded, TOLVYN uses the largest maximum it records for the model's provider, or for any provider if it records none for that one.
 - **A custom connection** to a model that its priced-as catalogue does not hold: the request's output limit; otherwise the connection's maximum output, which you set on the **Providers** page (`/providers`); otherwise, while a hard or approval budget applies, the call is refused with `400 output_limit_required` ([below](#a-custom-connection-with-no-maximum-output)).
@@ -119,6 +120,19 @@ A call through a custom connection to a model that its priced-as catalogue does 
 ```
 
 Set the output limit on the request, or set the connection's **Maximum output** on the **Providers** page. With no hard or approval budget, nothing changes for these calls. A connection marked self-hosted and not priced is not affected.
+
+### A request TOLVYN cannot read
+
+While a hard or approval budget applies, a request sent compressed, one whose body is not JSON, or one to a model that does not name the model, cannot be held against the budget. The proxy refuses it with **HTTP 400** before contacting the provider, with `x-should-retry: false`:
+
+```json
+{
+  "error": "request_not_readable",
+  "message": "This request is compressed, so TOLVYN cannot hold its cost against a budget before it is sent, and a hard or approval budget applies to it. Send the request uncompressed."
+}
+```
+
+The message says what to change: **send the request uncompressed, as JSON, or name the model in its `model` field.** A file upload is not affected, and with no hard or approval budget nothing changes. A call that uses a stored prompt must name the model too. Some image and video calls may leave the model out, and a video remix has no field for it: name the model where the call allows it, or send the call where only a soft budget applies.
 
 ### What does NOT count
 

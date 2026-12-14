@@ -772,7 +772,22 @@ them, `latency_tolvyn_ms` then `latency_provider_ms`, before `status_label`, and
 
 **`audio_seconds` is the length of an OpenAI audio upload's recording,** in seconds, when its answer reported no
 tokens: the seconds OpenAI reported, or else the recording's own length, read from the file. It is `null` for every
-other request. The CSV export carries it as its last column.
+other request. The CSV export carries it too.
+
+The CSV export then carries eight more columns, its last:
+
+| Column | What it holds |
+|---|---|
+| `requested_tier` | the service tier the request asked for |
+| `served_tier` | the tier the provider says served it, as TOLVYN prices it |
+| `provider_tier` | the same, in the provider's own word |
+| `provider_request_id` | the provider's id of the request. Quote it to the provider's support |
+| `provider_response_id` | the provider's id of its answer; for a batch submission, the batch's id |
+| `call_kind` | empty for a model call; otherwise what the call was, such as `batch_submit` or `file` |
+| `usage_source` | where the token counts came from: `provider`, `estimated`, `absent` or `free` |
+| `notes` | TOLVYN's own marks on the request, as `name=value; name=value`, such as `batch_unmetered=true` |
+
+Any of them can be empty. The two ids and the notes are cleared with the request's other identifying fields, at the end of your plan's retention window. An id is not something to reconcile a bill by: providers report usage by the day, not by the request.
 
 **`cost_microdollars` is `null`, and `cost_usd` is `"unpriced"`, when TOLVYN could not read the price for a request.**
 The request was served and nothing was billed for it. It is never shown as $0. Every export of request rows writes an
@@ -1362,6 +1377,7 @@ DeepSeek may answer as a different model name than the one you sent (for example
 | `400 invalid_model_name` | The request's model name contains a NUL character or is not valid UTF-8. TOLVYN refused it before calling the provider |
 | `400 model_name_too_long` | The request's model name is longer than 100 characters. TOLVYN refused it before calling the provider |
 | `400 output_limit_required` | A call through a custom connection to a model that its priced-as catalogue does not hold sets no output limit, the connection has no maximum output, and a hard or approval budget applies. TOLVYN refused it before calling the provider; set the request's output limit, or the connection's maximum output on the **Providers** page. Sent with `x-should-retry: false` |
+| `400 request_not_readable` | While a hard or approval budget applies, a request that is compressed, whose body is not JSON, or that names no model. Send it uncompressed, with its model. The provider is not called |
 | `401 missing_auth` | No TOLVYN key was sent |
 | `401 invalid_key` | The TOLVYN key is invalid or revoked |
 | `403 key_team_not_in_account` | The key is bound to a team that is not one of this account's teams. TOLVYN refused the request before calling the provider; create a new key bound to one of this account's teams, or with no team |

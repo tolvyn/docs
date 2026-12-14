@@ -287,7 +287,8 @@ retention window, and a nightly pass **redacts** requests older than that window
 | Enterprise | Set by contract |
 
 What redaction clears on a request past its window: `tolvyn_user`, `tolvyn_end_customer`,
-`agent_name`, `feature_tag`, `service_name`, `team_id`, and `tags` — the attribution dimensions —
+`agent_name`, `feature_tag`, `service_name`, `team_id`, `agent_id`, `tags`, the hierarchy path and the provider's two
+ids of the request —
 and it stamps `redacted_at`. What remains: the request row itself with its model, token counts,
 cost, latency, status code and timestamp, and every ledger record, untouched. The chain therefore
 keeps its full sequence range and verifies end to end regardless of the window; what ages out is
