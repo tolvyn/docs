@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vitepress build && node scripts/check.mjs"
+    "build": "node scripts/lock.mjs && vitepress build && node scripts/check.mjs"
   },
   "devDependencies": {
     "vitepress": "1.6.4"

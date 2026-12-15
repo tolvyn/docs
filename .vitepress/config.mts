@@ -43,6 +43,7 @@ export default defineConfig({
   description: 'How to connect, meter and budget AI calls with TOLVYN.',
   lang: 'en',
   cleanUrls: true,
+  buildConcurrency: 1, // the same pages always make the same site, to the byte
   metaChunk: true, // the site's data in a file, not inline
   rewrites: address,
   srcExclude: ['SUMMARY.md', 'gtm/**'],
@@ -90,7 +91,7 @@ export default defineConfig({
   buildEnd({ outDir }) {
     writeFileSync(`${outDir}/code.css`, '.vp-doc{position:relative}\n' +
       '.vp-doc hr+h2{border-top:0;margin-top:0;padding-top:0}\n' + // the docs draw a line before a section themselves
-       [...colours].sort().map(([name, style]) => `.${name}{${style}}\n`).join(''))
+      [...colours].sort().map(([name, style]) => `.${name}{${style}}\n`).join(''))
     // The theme's small icons are images inside its stylesheet, which the policy refuses: each becomes a file.
     for (const f of readdirSync(`${outDir}/assets`).filter((f) => f.endsWith('.css'))) {
       const css = readFileSync(`${outDir}/assets/${f}`, 'utf8')
@@ -100,13 +101,5 @@ export default defineConfig({
         return `url(/assets/${icon})`
       }))
     }
-    // Each inline script the build writes is allowed by its hash, and no other.
-    const hashes = new Set<string>()
-    for (const f of readdirSync(outDir, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.html')))
-      for (const [, script] of readFileSync(`${outDir}/${f}`, 'utf8').matchAll(/<script(?![^>]*\ssrc=)[^>]*>([^]*?)<\/script>/g))
-        hashes.add(`'sha256-${createHash('sha256').update(script).digest('base64')}'`)
-    const headers = readFileSync(`${outDir}/_headers`, 'utf8')
-    if (headers.split('INLINE_SCRIPTS').length !== 2) throw new Error('_headers must name INLINE_SCRIPTS once')
-    writeFileSync(`${outDir}/_headers`, headers.replace('INLINE_SCRIPTS', [...hashes].sort().join(' ')))
   },
 })
