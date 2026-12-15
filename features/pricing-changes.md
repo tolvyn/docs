@@ -127,7 +127,7 @@ Severity:
 | `percent_change > 5%` | `warning` |
 | Otherwise | `info` |
 
-Pricing change notifications are also delivered via webhook using the `alert.pricing_change` event type. See the [Webhooks documentation](webhooks.md#alert-pricing_change) for the payload schema.
+Pricing change notifications are also delivered via webhook using the `alert.pricing_change` event type. See the [Webhooks documentation](webhooks.md#alertpricing_change) for the payload schema.
 
 ---
 

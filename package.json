@@ -1,0 +1,11 @@
+{
+  "name": "tolvyn-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vitepress build && node scripts/check.mjs"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4"
+  }
+}

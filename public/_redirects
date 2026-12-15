@@ -1,0 +1,17 @@
+/migrate-to-tolvyn/index /migrate-to-tolvyn/ 301
+/integration-modes /getting-started/integration-modes 301
+/quickstart /getting-started/quickstart 301
+/faq /getting-started/faq 301
+/concepts /getting-started/how-tolvyn-works 301
+/proxy-mode /getting-started/integration-modes 301
+/install /reference/cli 301
+/cli-reference /reference/cli 301
+/api-reference /reference/api 301
+/python-sdk /sdks/python 301
+/nodejs-sdk /sdks/nodejs 301
+/budgets-and-alerts /features/budgets 301
+/ledger /features/ledger 301
+/attribution /features/team-insights 301
+/docs / 301
+/docs/* /:splat 301
+/migration/* /migrate-to-tolvyn/:splat 301
