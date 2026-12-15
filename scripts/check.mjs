@@ -12,9 +12,10 @@ const pages = files.filter((f) => f.endsWith('.html') && f !== '/404.html')
 const site = pages.map((f) => f.replace(/(\/)index\.html$|\.html$/, '$1')) // their addresses
 
 // Where an address leads, as Cloudflare Pages serves it: _redirects first, then the file. A page's address, or null.
-// A rule with a * can be made to carry another host (/docs//evil.example), so none has one.
+// What a reader types must never become another host, as it did at /docs//evil.example and /docs/$'/evil.example: a target's
+// first folder is written out, and no rule has a *. A placeholder is filled with replaceAll, $' and all, as Cloudflare does.
 const rules = read(`${dist}/_redirects`).trim().split('\n').map((l) => {
-  const [, from, to, status] = l.match(/^(\/[^ *]*) (\/(?!\/)[^ ]*) (200|301)$/) ?? []
+  const [, from, to, status] = l.match(/^(\/[^ *]*) (\/(?:[a-z-]+(?:\/[^ \\]*)?)?) (200|301)$/) ?? []
   if (!from) bad.push(`_redirects: not a rule this site allows: ${l}`)
   return [new RegExp(`^${(from ?? '').replace(/:(\w+)/g, '(?<$1>[^/]+)')}$`), to, status]
 })
@@ -23,7 +24,7 @@ function serve(path, steps = 0) {
   for (const [from, to, status] of rules) {
     const found = path.match(from)
     if (!found) continue
-    const next = to.replace(/:(\w+)/g, (_, name) => found.groups[name])
+    const next = Object.entries(found.groups ?? {}).reduce((s, [name, value]) => s.replaceAll(`:${name}`, value), to)
     return status === '200' ? held(next) : steps < 3 ? serve(next, steps + 1) : null
   }
   return held(path)
@@ -34,6 +35,7 @@ const listed = read('SUMMARY.md').match(/^\* \[.+\]\(.+\.md\)$/gm).length
 if (pages.length !== listed) bad.push(`${pages.length} pages built, ${listed} in SUMMARY.md`)
 for (const f of readdirSync('.', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.md') && !/node_modules|^(SUMMARY\.md$|gtm\/)/.test(f)))
   if (!read('SUMMARY.md').includes(`](${f})`)) bad.push(`${f} is not in SUMMARY.md`)
+  else if (read(f).startsWith('---')) bad.push(`${f} has front matter, which can add a script or a redirect to the page`)
 
 // 2. Every link leads to a page and, where it names one, to a heading.
 const ids = Object.fromEntries(pages.map((f, i) => [site[i], new Set([...read(dist + f).matchAll(/ id="([^"]+)"/g)].map((m) => m[1]))]))
@@ -46,18 +48,26 @@ for (const [i, f] of pages.entries())
     else if (id && !ids[at].has(decodeURIComponent(id))) bad.push(`${f} links to ${href}: no such heading`)
   }
 
-// 3. Every address the docs have answered at still leads to its page, and from now on every page's address is one of them.
+// 3. Every address the docs have answered at still leads to its page, alone and under /docs; from now on every page's address
+// is one of them; and no redirect leads nowhere.
 const known = read('scripts/addresses.txt').trim().split('\n').map((l) => l.split(' '))
 for (const [from, to] of known) if (serve(from) !== to) bad.push(`${from} leads to ${serve(from)}, not to ${to}`)
-for (const p of site) if (!known.some(([from]) => from === p)) bad.push(`${p} is a new address: add it to scripts/addresses.txt`)
+for (const p of site) {
+  if (!known.some(([from]) => from === p)) bad.push(`${p} is a new address: add it to scripts/addresses.txt`)
+  if (serve(`/docs${p}`) !== p) bad.push(`/docs${p} leads to ${serve(`/docs${p}`)}: its group needs a line in public/_redirects`)
+}
+for (const [, from] of read(`${dist}/_redirects`).matchAll(/^(\/[^ :]*) /gm)) if (serve(from) === null) bad.push(`_redirects: ${from} leads to no page`)
 
-// 4. Nothing is loaded that the site does not hold, so nothing from another host.
+// 4. Nothing is loaded that the site does not hold, so nothing from another host; and there is nothing for Cloudflare to run.
+for (const f of files) if (!/^\/(_headers|_redirects|(?!_).+\.(html|css|js|json|svg|woff2|xml))$/.test(f)) bad.push(`${f} is no kind of file this site has`)
+for (const f of readdirSync('.')) if (/^(functions|wrangler\..+)$/.test(f)) bad.push(`${f} would run on Cloudflare's servers`)
 for (const f of files.filter((f) => f.endsWith('.html'))) {
   const html = read(dist + f)
   for (const [tag] of html.matchAll(/<(?!a )[a-z]+ [^>]*>/g))
     for (const [, at] of tag.matchAll(/ (?:src|srcset|href|poster|data|action|formaction)="([^"]*)"/g))
       if (!files.includes(at)) bad.push(`${f} loads what the site does not hold: ${tag}`)
   if (/<[a-z][^>]* (style|on[a-z]+)="|<style/.test(html)) bad.push(`${f} has an inline style or handler, which the policy refuses`)
+  if (/http-equiv/i.test(html)) bad.push(`${f} has a meta tag that acts as a header: it could send the reader elsewhere`)
 }
 for (const f of files.filter((f) => f.endsWith('.css')))
   for (const [rule, at] of read(dist + f).matchAll(/@import[^;]*|url\(["']?([^"')]*)[^)]*\)/g))

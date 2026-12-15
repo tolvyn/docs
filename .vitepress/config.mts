@@ -57,6 +57,7 @@ export default defineConfig({
     search: { provider: 'local', options: { disableDetailedView: true, disableQueryPersistence: true } },
   },
   markdown: {
+    html: false, // a page is text: a tag in it is shown, not run
     anchor: { slugify },
     codeTransformers: [withClass],
     config(md) {
