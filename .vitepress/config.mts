@@ -58,6 +58,7 @@ export default defineConfig({
   },
   markdown: {
     html: false, // a page is text: a tag in it is shown, not run
+    attrs: { disable: true }, // and {braces} are braces, not attributes
     anchor: { slugify },
     codeTransformers: [withClass],
     config(md) {

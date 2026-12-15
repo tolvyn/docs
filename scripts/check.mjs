@@ -12,10 +12,11 @@ const pages = files.filter((f) => f.endsWith('.html') && f !== '/404.html')
 const site = pages.map((f) => f.replace(/(\/)index\.html$|\.html$/, '$1')) // their addresses
 
 // Where an address leads, as Cloudflare Pages serves it: _redirects first, then the file. A page's address, or null.
-// What a reader types must never become another host, as it did at /docs//evil.example and /docs/$'/evil.example: a target's
-// first folder is written out, and no rule has a *. A placeholder is filled with replaceAll, $' and all, as Cloudflare does.
+// What a reader types must never become another host, as it did at /docs//evil.example and /docs/$'/evil.example: a target is
+// plain letters, with one placeholder at its very end at most, and no rule has a *. It is filled with replaceAll, $' and all,
+// as Cloudflare does.
 const rules = read(`${dist}/_redirects`).trim().split('\n').map((l) => {
-  const [, from, to, status] = l.match(/^(\/[^ *]*) (\/(?:[a-z-]+(?:\/[^ \\]*)?)?) (200|301)$/) ?? []
+  const [, from, to, status] = l.match(/^(\/[a-z0-9/-]*(?::page)?) (\/|(?:\/[a-z0-9-]+)+(?:\/(?::page)?)?) (200|301)$/) ?? []
   if (!from) bad.push(`_redirects: not a rule this site allows: ${l}`)
   return [new RegExp(`^${(from ?? '').replace(/:(\w+)/g, '(?<$1>[^/]+)')}$`), to, status]
 })
@@ -35,7 +36,8 @@ const listed = read('SUMMARY.md').match(/^\* \[.+\]\(.+\.md\)$/gm).length
 if (pages.length !== listed) bad.push(`${pages.length} pages built, ${listed} in SUMMARY.md`)
 for (const f of readdirSync('.', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.md') && !/node_modules|^(SUMMARY\.md$|gtm\/)/.test(f)))
   if (!read('SUMMARY.md').includes(`](${f})`)) bad.push(`${f} is not in SUMMARY.md`)
-  else if (read(f).startsWith('---')) bad.push(`${f} has front matter, which can add a script or a redirect to the page`)
+  else if (/^\uFEFF?---/.test(read(f))) bad.push(`${f} has front matter, which can add a script or a redirect to the page`)
+  else if (read(f).replace(/^```[^]*?^```/gm, '').replace(/`[^`\n]*`/g, '').includes('{{')) bad.push(`${f} has {{ outside code, which is run and not shown`)
 
 // 2. Every link leads to a page and, where it names one, to a heading.
 const ids = Object.fromEntries(pages.map((f, i) => [site[i], new Set([...read(dist + f).matchAll(/ id="([^"]+)"/g)].map((m) => m[1]))]))
@@ -51,15 +53,14 @@ for (const [i, f] of pages.entries())
 // 3. Every address the docs have answered at still leads to its page, alone and under /docs; from now on every page's address
 // is one of them; and no redirect leads nowhere.
 const known = read('scripts/addresses.txt').trim().split('\n').map((l) => l.split(' '))
-for (const [from, to] of known) if (serve(from) !== to) bad.push(`${from} leads to ${serve(from)}, not to ${to}`)
-for (const p of site) {
-  if (!known.some(([from]) => from === p)) bad.push(`${p} is a new address: add it to scripts/addresses.txt`)
-  if (serve(`/docs${p}`) !== p) bad.push(`/docs${p} leads to ${serve(`/docs${p}`)}: its group needs a line in public/_redirects`)
-}
+for (const [from, to] of known)
+  for (const at of from.split('/').length > 2 && !from.startsWith('/docs/') ? [from, `/docs${from}`] : [from])
+    if (serve(at) !== to) bad.push(`${at} leads to ${serve(at)}, not to ${to}: see public/_redirects`)
+for (const p of site) if (!known.some(([from]) => from === p)) bad.push(`${p} is a new address: add it to scripts/addresses.txt`)
 for (const [, from] of read(`${dist}/_redirects`).matchAll(/^(\/[^ :]*) /gm)) if (serve(from) === null) bad.push(`_redirects: ${from} leads to no page`)
 
 // 4. Nothing is loaded that the site does not hold, so nothing from another host; and there is nothing for Cloudflare to run.
-for (const f of files) if (!/^\/(_headers|_redirects|(?!_).+\.(html|css|js|json|svg|woff2|xml))$/.test(f)) bad.push(`${f} is no kind of file this site has`)
+for (const f of files) if (!/^\/(_headers|_redirects|(?!_).+\.(html|css|js|json|svg|png|jpg|webp|woff2|xml))$/.test(f)) bad.push(`${f} is no kind of file this site has`)
 for (const f of readdirSync('.')) if (/^(functions|wrangler\..+)$/.test(f)) bad.push(`${f} would run on Cloudflare's servers`)
 for (const f of files.filter((f) => f.endsWith('.html'))) {
   const html = read(dist + f)

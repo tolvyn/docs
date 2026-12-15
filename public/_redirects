@@ -22,6 +22,7 @@
 /docs/migrate-to-tolvyn /migrate-to-tolvyn/ 301
 /docs/migrate-to-tolvyn/ /migrate-to-tolvyn/ 301
 /docs/migrate-to-tolvyn/:page /migrate-to-tolvyn/:page 301
+/docs/migration/:page /migrate-to-tolvyn/:page 301
 /migration /migrate-to-tolvyn/ 301
 /migration/ /migrate-to-tolvyn/ 301
 /migration/:page /migrate-to-tolvyn/:page 301
