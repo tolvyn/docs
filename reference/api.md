@@ -1002,6 +1002,10 @@ Priced models with their current rates. Optional `?provider=` filters by provide
 omitted when not set, so treat all four as optional. `model_family` in particular is
 absent for most rows.
 
+`pricing_per_minute` is the price of a minute of audio, in USD, for a model its provider prices that way (OpenAI's
+transcription models). It is omitted for every other model. A model priced by the minute alone has `null` for
+`pricing_input_per_mtok` and `pricing_output_per_mtok`.
+
 A model its provider has scheduled to retire stays in the list until the date, with
 `retires_at` (RFC 3339, UTC) and, where the provider names one, `replacement_model_id`.
 A retirement takes effect at 00:00 UTC on the provider's shutdown date. TOLVYN schedules
