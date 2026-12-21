@@ -688,6 +688,8 @@ All require JWT. All accept `?from=`, `?to=`, `?team_id=`, `?model=`, `?service=
   "total_errors": 14,
   "total_tokens_input": 215000,
   "total_tokens_output": 38000,
+  "total_tokens_cached": 64000,
+  "total_tokens_cache_write": 12000,
   "top_models": [
     {"model_id":"gpt-4o","requests":1200,"error_count":9,"cost_microdollars":9800000,"cost_usd":"9.80"}
   ],
@@ -696,6 +698,17 @@ All require JWT. All accept `?from=`, `?to=`, `?team_id=`, `?model=`, `?service=
   ]
 }
 ```
+
+**Tokens read from a provider's cache and tokens written to one are counted beside the input, not in it.**
+`total_tokens_cached` holds what was read, and `total_tokens_cache_write` what was written: each has its own price.
+What you sent is the three together, and that is what the dashboard shows as Tokens In.
+
+**Two fields appear only when they apply,** here and beside the list of `GET /v1/usage/requests`:
+
+| Field | What it says |
+|---|---|
+| `spend_unseen` | how many of the requests may cost more at your provider than the total shows: batch submissions, background responses, and calls TOLVYN does not recognise. See [Metering Accuracy](../features/metering-accuracy.md#where-it-currently-under-counts) |
+| `advisor_charged` | Claude requests with an advisor that have no known cost, as `count`, and what your budgets were charged for them, as `ceiling_microdollars` and `ceiling_usd`. See [Metering Accuracy](../features/metering-accuracy.md#claudes-compaction-and-advisor-steps) |
 
 **`requests` counts requests the provider SERVED; `error_count` counts the rest.**
 Every usage aggregate reports the pair, and every figure beside them — cost,
@@ -733,6 +746,8 @@ Paginated request log. Accepts `?limit`, `?offset`, `?status`. Returns `?format=
       "model_substituted": false,
       "tokens_input": 120,
       "tokens_output": 35,
+      "tokens_cached": 0,
+      "tokens_cache_write": 0,
       "cost_microdollars": 8400,
       "cost_usd": "0.0084",
       "latency_total_ms": 412,
@@ -774,7 +789,10 @@ them, `latency_tolvyn_ms` then `latency_provider_ms`, before `status_label`, and
 tokens: the seconds OpenAI reported, or else the recording's own length, read from the file. It is `null` for every
 other request. The CSV export carries it too.
 
-The CSV export then carries eight more columns, its last:
+**`tokens_cached` and `tokens_cache_write` are beside `tokens_input`, not in it:** the tokens read from a provider's
+cache, and those written to one. The detail of one request, `GET /v1/usage/requests/{id}`, carries both too.
+
+The CSV export then carries nine more columns, its last:
 
 | Column | What it holds |
 |---|---|
@@ -783,11 +801,23 @@ The CSV export then carries eight more columns, its last:
 | `provider_tier` | the same, in the provider's own word |
 | `provider_request_id` | the provider's id of the request. Quote it to the provider's support |
 | `provider_response_id` | the provider's id of its answer; for a batch submission, the batch's id |
-| `call_kind` | empty for a model call; otherwise what the call was, such as `batch_submit` or `file` |
+| `call_kind` | empty for a model call; otherwise what the call was, such as `batch_submit` or `file`. A call that [only stops spending](../features/kill-switch.md#calls-that-still-pass) is `stop_batch`, `stop_response`, `stop_call` or `stop_live_session` |
 | `usage_source` | where the token counts came from: `provider`, `estimated`, `absent` or `free` |
 | `notes` | TOLVYN's own marks on the request, as `name=value; name=value`, such as `batch_unmetered=true` |
+| `tokens_cache_write` | the tokens written to a provider's cache, beside `tokens_input` and not in it |
 
-Any of them can be empty. The two ids and the notes are cleared with the request's other identifying fields, at the end of your plan's retention window. An id is not something to reconcile a bill by: providers report usage by the day, not by the request.
+Some of the marks in `notes`:
+
+| Mark | What it says |
+|---|---|
+| `spend_unseen` | the provider accepted a call TOLVYN does not recognise and reported no usage: recorded at $0, and it may cost more at your provider |
+| `cache_write_assumed` | how many of a Gemini 4 prompt's tokens are [priced as written to Google's cache](../features/metering-accuracy.md#gemini-4-cache-writes), because the answer did not say |
+| `cache_write_reported` | the same, from the answer: the field's name and its number |
+| `advisor` | the other models a Claude request consulted, with their tokens and cost, which are in the request's own |
+| `priced_as` | the model whose price was used, when a provider serves the request's model with another |
+| `stop_passed` | what a call that only stops spending passed: `kill`, `budget` or `kill,budget` |
+
+Any of these columns but the last can be empty. The two ids and the notes are cleared with the request's other identifying fields, at the end of your plan's retention window. An id is not something to reconcile a bill by: providers report usage by the day, not by the request.
 
 **`cost_microdollars` is `null`, and `cost_usd` is `"unpriced"`, when TOLVYN could not read the price for a request.**
 The request was served and nothing was billed for it. It is never shown as $0. Every export of request rows writes an
@@ -1207,7 +1237,7 @@ curl -X POST https://api.tolvyn.io/v1/kill \
 }
 ```
 
-When the kill switch is active, matching requests at the proxy receive **HTTP 451 Unavailable For Legal Reasons** without reaching the provider.
+When the kill switch is active, matching requests at the proxy receive **HTTP 451 Unavailable For Legal Reasons** without reaching the provider. Six calls that only stop spending, such as cancelling a batch job, still pass, unless the kill is on the key itself: see [Calls that still pass](../features/kill-switch.md#calls-that-still-pass).
 
 For a team, `scope_value` may be the team's name (any case) or id; the id is stored and returned. A name no team has is `400 team_not_found`, a name two teams share `409 ambiguous_team_name`.
 
@@ -1381,11 +1411,12 @@ DeepSeek may answer as a different model name than the one you sent (for example
 | `400 invalid_model_name` | The request's model name contains a NUL character or is not valid UTF-8. TOLVYN refused it before calling the provider |
 | `400 model_name_too_long` | The request's model name is longer than 100 characters. TOLVYN refused it before calling the provider |
 | `400 output_limit_required` | A call through a custom connection to a model that its priced-as catalogue does not hold sets no output limit, the connection has no maximum output, and a hard or approval budget applies. TOLVYN refused it before calling the provider; set the request's output limit, or the connection's maximum output on the **Providers** page. Sent with `x-should-retry: false` |
-| `400 request_not_readable` | While a hard or approval budget applies, a request that is compressed, whose body is not JSON, or that names no model. Send it uncompressed, with its model. The provider is not called |
+| `400 request_not_readable` | While a hard or approval budget applies, a request whose cost TOLVYN cannot hold: one that is compressed, is not JSON, names no model, sends more than once a field that decides its cost, or hands out a key or starts a session that spends directly with the provider. The message says what to change, and [Budgets](../features/budgets.md#a-request-tolvyn-cannot-read) lists every case. The provider is not called. Sent with `x-should-retry: false` |
 | `401 missing_auth` | No TOLVYN key was sent |
 | `401 invalid_key` | The TOLVYN key is invalid or revoked |
 | `403 key_team_not_in_account` | The key is bound to a team that is not one of this account's teams. TOLVYN refused the request before calling the provider; create a new key bound to one of this account's teams, or with no team |
 | `409 provider_credentials_missing` | No provider key is configured for the requested provider. Add one on the **Providers** page, then send the request again |
+| `429 stop_limit_reached` | A kill switch or a used-up budget applies, and this key has sent more than 30 calls in a minute, or 100 in a UTC day, that only stop spending. Retry after the `Retry-After` seconds |
 | `429 budget_exceeded` | A hard budget would be exceeded by this request. Sent with `x-should-retry: false` |
 | `429 budget_approval_required` | An approval-mode budget is at its cap; an approval request was created. Sent with `x-should-retry: false` |
 | `451 kill_switch_active` | A kill switch is active for the request's scope |

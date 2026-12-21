@@ -242,7 +242,7 @@ Within a few seconds of the request completing, you will see a row with:
 
 - Timestamp
 - Model (`gpt-6-luna`)
-- Tokens in / out
+- Tokens In and Tokens Out. Tokens In is everything sent, with what the provider read from its cache or wrote to it
 - Exact cost in USD
 - Latency
 - HTTP status

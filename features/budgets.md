@@ -63,19 +63,20 @@ TOLVYN **estimates the cost of each request before sending it to the provider**.
 - **Input:** one token for every byte of the request body (no token is shorter than a byte), plus 4,096 tokens for what the provider adds around the request. An inline audio part in a Google request is counted by its length, 25 tokens a second, instead of by its encoded bytes.
 - **Output:** the output limit the request sets, in the field its provider reads:
   - OpenAI, and custom connections: `max_tokens`, `max_completion_tokens` or `max_output_tokens` (the largest, if more than one is set);
-  - Google: `generationConfig.maxOutputTokens`;
+  - Google: `generationConfig.maxOutputTokens` (or `generation_config.max_output_tokens`);
   - DeepSeek's Responses API: `max_output_tokens`;
   - Anthropic, DeepSeek and the others: `max_tokens` (Anthropic's API requires it on every call).
-- **No output limit set:** the model's maximum output, as its provider publishes it. For a model with no maximum recorded, TOLVYN uses the largest maximum it records for the model's provider, or for any provider if it records none for that one.
+- **No output limit set:** the model's maximum output, as its provider publishes it. An embeddings call has no output, so none is estimated. For a model with no maximum recorded, TOLVYN uses the largest maximum it records for the model's provider, or for any provider if it records none for that one.
 - **A custom connection** to a model that its priced-as catalogue does not hold: the request's output limit; otherwise the connection's maximum output, which you set on the **Providers** page (`/providers`); otherwise, while a hard or approval budget applies, the call is refused with `400 output_limit_required` ([below](#a-custom-connection-with-no-maximum-output)).
 
-- **The rate:** the highest the request can be charged. A request that asks for a faster service tier is estimated at that tier's rate. An OpenAI project can be set to use Fast by default, so an OpenAI request that names no `service_tier` is estimated at the model's Fast rate; send `service_tier: "default"` to estimate it at the standard rate. A cheaper tier (Flex) is estimated at the standard rate, and recorded at its own once the provider says it served the request on it. A prompt that may be written to the provider's cache is estimated at the cache-write rate.
+- **The rate:** the highest the request can be charged. A request that asks for a faster service tier is estimated at that tier's rate. An OpenAI project can be set to use Fast by default, so an OpenAI request that names no `service_tier` is estimated at the model's Fast rate; send `service_tier: "default"` to estimate it at the standard rate. A cheaper tier (Flex) is estimated at the standard rate, and recorded at its own once the provider says it served the request on it. A prompt that may be written to the provider's cache is estimated at the cache-write rate; from 12 January 2027 that is every prompt to a Gemini 4 model ([why](metering-accuracy.md#gemini-4-cache-writes)). A model with no price TOLVYN knows, or none for what the call may use, is estimated at the highest rates its provider can bill.
 
 - **An audio upload to OpenAI** (a transcription or a translation) is estimated by the recording's length, not its bytes, at the most OpenAI can bill for that length. A recording whose length cannot be read is estimated by its size.
 - **A text-to-speech call to OpenAI** is estimated at $0.00003 for each character of its text and instructions, and charged that.
 - **More than one answer** (`n`, `best_of`, `candidateCount`): the output is estimated once for each answer asked for.
+- **Gemini's long decode** (a request with a `continuationToken`, or with an output limit above 65,536 tokens): each step sends back the prompt and everything written so far as input. So the estimate counts the prompt and the whole limit as input, at most 1,048,576 tokens together, and the output of one step, at most 65,536. Set a lower limit to hold less. A limit TOLVYN cannot read (in quotes, in exponent form, 0 or below, or above 10,000,000) counts as the whole 1,048,576. A custom connection priced as Google is estimated the same way, and never at less than its whole limit as output.
 
-A limit above 10,000,000 tokens is taken for a mistake: the estimate then uses `max_tokens` if the request sets it, otherwise the model's maximum output. `max_tokens` is counted at most 2,147,483,647.
+For the other providers, a limit above 10,000,000 tokens is taken for a mistake: the estimate then uses `max_tokens` if the request sets it, otherwise the model's maximum output. `max_tokens` is counted at most 2,147,483,647.
 
 Rather than comparing against the (lagging) recorded `current_spend`, the proxy **reserves** the estimate against the budget for the duration of the provider call, under a per-budget row lock. Concretely, for each hard budget it atomically:
 
@@ -107,6 +108,8 @@ When a request would breach the cap, the proxy returns **HTTP 429 Too Many Reque
 - `reserved_output_tokens` is the output the estimate assumed, and `output_limit_field` the request field that sets it for this provider. When the request set no output limit, setting that field to the most output you need lowers the estimate. When it did set one, the message names the limit and its field.
 - When the estimate uses a faster service tier's rate, the message says which, and how to ask for the standard one.
 
+Six calls still pass a used-up budget, because each only stops spending that has already begun, such as cancelling a batch job. They are listed, with their limits, under [Calls that still pass](kill-switch.md#calls-that-still-pass).
+
 ### A custom connection with no maximum output
 
 A call through a custom connection to a model that its priced-as catalogue does not hold has no maximum output TOLVYN knows. If the request sets no output limit, the connection has no maximum output, and a hard or approval budget applies, the proxy returns **HTTP 400** before contacting the provider, with `x-should-retry: false`:
@@ -123,7 +126,7 @@ Set the output limit on the request, or set the connection's **Maximum output** 
 
 ### A request TOLVYN cannot read
 
-While a hard or approval budget applies, a request sent compressed, one whose body is not JSON, or one to a model that does not name the model, cannot be held against the budget. The proxy refuses it with **HTTP 400** before contacting the provider, with `x-should-retry: false`:
+While a hard or approval budget applies, a call has to be one TOLVYN can hold against the budget before it is sent. The proxy refuses one it cannot with **HTTP 400** before contacting the provider, with `x-should-retry: false`:
 
 ```json
 {
@@ -132,7 +135,19 @@ While a hard or approval budget applies, a request sent compressed, one whose bo
 }
 ```
 
-The message says what to change: **send the request uncompressed, as JSON, or name the model in its `model` field.** A file upload is not affected, and with no hard or approval budget nothing changes. A call that uses a stored prompt must name the model too. Some image and video calls may leave the model out, and a video remix has no field for it: name the model where the call allows it, or send the call where only a soft budget applies.
+The message says what is wrong and what to change:
+
+| The request | What to do |
+|---|---|
+| is compressed, or its body is not JSON | Send it uncompressed, as JSON |
+| names no model | Name it in the `model` field. A call TOLVYN does not recognise is refused this way too: if it runs no model, make it where only a soft budget applies |
+| sends a field more than once that decides what the call can cost: `model`, `max_tokens`, `max_completion_tokens`, `max_output_tokens`, `n`, `best_of`, `prompt`, `background`, Google's `generationConfig` and the `maxOutputTokens` and `candidateCount` in it, and for a text-to-speech call `input` and `instructions`. Another letter case or spelling of the same field counts | Send each field once |
+| hands out a key, or starts a session, that spends directly with the provider: OpenAI's realtime, live and ChatKit calls, Google's ephemeral tokens | Make it where only a soft budget applies |
+| has a path with an empty part or dots in it | Write the path as the provider's page does |
+| can be read as a form that names another model | Send `Content-Type: application/json` |
+| goes through a custom connection, and names one model in its path and another in its body, or has an empty body or a form | Name the same model in both, or name it in the `model` field of a JSON body |
+
+A file upload to a built-in provider is not affected, and with no hard or approval budget nothing changes. A call that uses a stored prompt must name the model too. Some image and video calls may leave the model out, and a video remix has no field for it: name the model where the call allows it, or send the call where only a soft budget applies.
 
 ### What does NOT count
 
@@ -370,9 +385,10 @@ At budget-resolution time the proxy reads the header, runs the same derivation, 
 
 | | Budget | Kill switch |
 |---|---|---|
-| Purpose | Spend cap with running counter | Unconditional block |
+| Purpose | Spend cap with running counter | Block at once, whatever has been spent |
 | What it tracks | `current_spend_microdollars` per period | Nothing — just a flag |
 | When it blocks | `mode=hard` AND `spend >= amount` | Always (while active) |
+| Calls that still pass | The six that [only stop spending](kill-switch.md#calls-that-still-pass) | The same six, but none for a kill on the key itself |
 | Order in proxy | Checked after the kill switch | First check |
 | HTTP response | `429 budget_exceeded` | `451 kill_switch_active` |
 | Auto-reset | Yes, on period rollover | No — must be deactivated manually |
@@ -385,6 +401,6 @@ Both can be active simultaneously. Kill switches are checked first.
 ## See also
 
 - [Alerts](alerts.md) — budget threshold alert delivery
-- [Kill Switch](kill-switch.md) — emergency unconditional block
+- [Kill Switch](kill-switch.md) — emergency block, whatever has been spent
 - [API Reference: Budgets](../reference/api.md#budgets)
 - [CLI Reference: `tolvyn budgets`](../reference/cli.md#tolvyn-budgets)

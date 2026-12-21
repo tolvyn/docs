@@ -434,7 +434,7 @@ To undo: tolvyn kill undo a1b2c3d4-5e6f-7a8b-9c0d-1e2f3a4b5c6d
 
 A team is armed by its id: the scope line shows the id the name was looked up to.
 
-While active, matching proxy requests return HTTP 451.
+While active, matching proxy requests return HTTP 451. [Six calls that only stop spending](../features/kill-switch.md#calls-that-still-pass), such as cancelling a batch job, still pass.
 
 #### `tolvyn kill list` (alias `ls`)
 

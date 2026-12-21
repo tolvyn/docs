@@ -51,13 +51,13 @@ All four run in order: `analyzeSmallTokenRequests`, `analyzeDuplicatePrompts`, `
 
 | Criterion | Value |
 |---|---|
-| Token count (input + output) | < 500 |
+| Token count (input, written to a cache, and output) | < 500 |
 | Token count | > 0 (excludes failed requests) |
 | Request count for `(model_family, service_name)` pair | > 100 |
 | Estimated monthly savings | ≥ $1.00 |
 | Model must have a substitute | see below |
 | Substitute must be currently priced | see below |
-| Period must contain no cached tokens | see below |
+| No tokens read from a cache or written to one | see below |
 
 #### How the figure is derived
 
@@ -82,7 +82,7 @@ The rule is deliberately silent rather than approximate. **No finding is produce
 | The substitute is marked deprecated | A model TOLVYN has marked retired is never recommended, from the moment it is marked. |
 | The substitute is missing an input or output rate | A missing rate is not a zero rate. Pricing the gap at zero would overstate the saving. |
 | The substitute would cost **more** than what you are paying | A negative saving falls below the $1 floor. TOLVYN will not recommend a migration that loses you money. |
-| The period contains cached tokens | The estimate prices input and output only. If you are already getting a caching discount, a figure computed without it would be wrong in your disfavour. |
+| The calls read tokens from a cache or wrote tokens to one | The estimate prices input and output only. If you are already using a provider's cache, which has its own prices, a figure computed without them would be wrong. |
 
 #### Which substitutions exist
 
@@ -103,18 +103,20 @@ The map holds **which model is an acceptable substitute for which** — a judgem
 
 **For OpenAI models the suggestion is only the replacement OpenAI names on its [deprecations page](https://developers.openai.com/api/docs/deprecations).** Where that page names no replacement for a model, this rule stays silent. That is why `o1-pro` is absent: its replacement requires a mode this estimate does not price.
 
-**There is no Gemini substitution, and that is deliberate.** `gemini-2.5-flash` and `gemini-2.0-flash` have both been retired by Google and now return 404, and the Gemini models still being served are not cheaper than `gemini-2.5-pro` on *both* input and output — so there is no move TOLVYN could recommend that would reliably save you anything. We would rather say nothing than suggest a migration worth nothing. (Checked against the live Gemini API on 2026-09-27; a substitution will be added when one is worth making.)
+**There is no Gemini substitution, and that is deliberate.** Since 1 December 2026 Google serves `gemini-2.5-flash` and `gemini-2.5-pro` with newer models, and TOLVYN prices them as those ([served-model names](metering-accuracy.md#served-model-names)). This list was last checked against the live Gemini API on 27 September 2026, and no Gemini move was worth suggesting then. We would rather say nothing than suggest a migration worth nothing; a substitution will be added when one is worth making.
 
 If the model you use most has no substitute listed, it produces no downgrade finding.
 
 Example finding text:
 
 ```
-100% of backend calls to claude-sonnet-4-6 in this period used fewer than 500
-tokens (avg 184 tokens). claude-haiku-4-5 would cost ~$12.40 instead of
-~$37.20 — saving ~$24.80, at claude-haiku-4-5's current rate of $1/$5 per
+32,292 of your backend calls to claude-sonnet-4-6 in this period used fewer
+than 500 tokens (avg 184 tokens). claude-haiku-4-5 would cost ~$12.40 instead
+of ~$37.20 — saving ~$24.80, at claude-haiku-4-5's current rate of $1/$5 per
 million input/output tokens.
 ```
+
+The count is of the calls that name that service. For calls that name none, the text says so: "2,000 of your calls to o1 that name no service, in this period, used fewer than 500 tokens".
 
 The rates are quoted in the finding so you can check the arithmetic against the provider's own price list.
 

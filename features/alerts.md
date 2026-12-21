@@ -339,5 +339,5 @@ curl -X POST https://api.tolvyn.io/v1/alerts/test \
 
 - [Budgets](budgets.md) — threshold alerts originate from budget utilization
 - [Webhooks](webhooks.md) — endpoint setup and signature verification
-- [Kill Switch](kill-switch.md) — for unconditional blocking
+- [Kill Switch](kill-switch.md) — to block at once, whatever has been spent
 - [API Reference: Alerts](../reference/api.md#alerts) · [Webhooks](../reference/api.md#webhooks)

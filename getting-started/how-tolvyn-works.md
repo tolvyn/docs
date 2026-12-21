@@ -40,7 +40,7 @@ Every request through the TOLVYN proxy follows these steps:
 
 1. **Extract bearer token** — the `Authorization: Bearer tlv_live_...` header is read (DeepSeek/Google clients may send it as `x-api-key` / `x-goog-api-key`; all are accepted).
 2. **Key lookup** — the token is verified and the resolved identity (tenant, team, service) is briefly cached.
-3. **Kill-switch gate** — if a kill switch matches the request's scope, the proxy returns **HTTP 451** immediately, before anything else.
+3. **Kill-switch gate** — if a kill switch matches the request's scope, the proxy returns **HTTP 451** immediately, before anything else. [Six calls that only stop spending](../features/kill-switch.md#calls-that-still-pass), such as cancelling a batch job, still pass.
 4. **Provider credential resolution** — the tenant's encrypted provider key for the target provider is fetched and decrypted in memory.
 5. **Budget enforcement** — applicable budgets are resolved (most-specific first: agent → service → team → organization), expired periods auto-reset, and `hard`/`approval` budgets are checked via a concurrency-safe reservation (see [Budgets](../features/budgets.md)). A breach returns **HTTP 429** before the provider is called; `soft` budgets only alert.
 6. **Build outbound request** — the `Authorization` header is replaced with your provider key; TOLVYN attribution headers are consumed (not forwarded to the provider).

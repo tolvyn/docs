@@ -1,8 +1,8 @@
 # Kill Switch
 
-The kill switch unconditionally blocks AI requests at the TOLVYN proxy. Unlike a budget (which tracks spend), a kill switch is a flag that immediately rejects matching requests with `HTTP 451 Unavailable For Legal Reasons` until it is explicitly deactivated.
+The kill switch blocks AI requests at the TOLVYN proxy. Unlike a budget (which tracks spend), a kill switch is a flag that immediately rejects matching requests with `HTTP 451 Unavailable For Legal Reasons` until it is explicitly deactivated. The only calls that still pass are six that stop spending which has already begun, such as cancelling a batch job: see [Calls that still pass](#calls-that-still-pass).
 
-Use it for incident response: a runaway agent, a leaked API key, a service in a bad state, or any time you need to stop the bleeding fast.
+Use it for incident response: a runaway agent, a service in a bad state, or any time you need to stop the bleeding fast. **For a leaked TOLVYN key, revoke the key** on the **API Keys** page: a revoked key is refused from its next request, and it needs no kill switch.
 
 ---
 
@@ -64,9 +64,9 @@ The kill check is the **first** authorization gate after JWT validation and tena
 ```
 1. JWT validation
 2. Tenant + scope extraction (team, service, agent, API key)
-3. Kill switch check     ← rejects with 451
+3. Kill switch check     ← rejects with 451 (all but the calls that only stop spending)
 4. Provider key lookup
-5. Budget check          ← rejects with 429
+5. Budget check          ← rejects with 429 (the same calls pass)
 6. Forward to provider
 ```
 
@@ -87,6 +87,28 @@ When the kill matches, the proxy returns:
 ```
 
 Status: `451 Unavailable For Legal Reasons`. For a team kill, `scope_value` is the team's id.
+
+### Calls that still pass
+
+A batch job, a background answer or a live call goes on spending at the provider after your agent is stopped. So six calls still reach the provider while a kill switch is active, or while a hard or approval budget is used up. Each can only stop spending:
+
+| Provider | `POST` to the provider's address | What it stops | Label |
+|---|---|---|---|
+| OpenAI | `/v1/batches/{id}/cancel` | a batch job | `stop_batch` |
+| OpenAI | `/v1/responses/{id}/cancel` | a background response | `stop_response` |
+| OpenAI | `/v1/realtime/calls/{id}/hangup` | a realtime call | `stop_call` |
+| OpenAI | `/v1/live/sessions/{id}/hangup` | a live session | `stop_live_session` |
+| Anthropic | `/v1/messages/batches/{id}/cancel` | a message batch | `stop_batch` |
+| Google | `/v1beta/batches/{id}:cancel` | a batch job | `stop_batch` |
+
+Every other call is refused, reading a batch job's status and downloading its results included.
+
+- **Only the address is sent,** with your provider key: no query and no body, so the call can carry no work. Of your own headers, only the provider's version headers and OpenAI's organization and project go with it. `{id}` is 1 to 128 letters, digits, `-` and `_`.
+- **While a kill switch or a used-up budget applies, you get a short answer**, with the provider's HTTP status: the id you sent, what it is, and the job's status when the provider states one, otherwise `null`. For example `{"id": "batch_abc123", "type": "batch", "status": "cancelling"}`.
+- **At most 30 a minute and 100 a day for each TOLVYN key**, counted only while a kill switch or a used-up budget would have refused them. A day is a UTC day. One more is answered `429 stop_limit_reached`, with a `Retry-After` header in seconds.
+- **A kill switch on the key itself refuses these calls too.** With scope `api_key`, nothing that key sends reaches the provider.
+- **Your plan's request quota and the [limits per account](../reference/api.md#limits-per-account) still apply.**
+- **Each one is recorded**, at $0, with its label as the request's `call_kind` and as the [ledger record's](ledger.md) `enforcement_action`. The usage export's `notes` say what it passed: `stop_passed=kill`, `stop_passed=budget` or `stop_passed=kill,budget`. One the provider did not answer within 30 seconds is answered `502` and recorded too: it may have been carried out, and you can send it again.
 
 ---
 
@@ -239,9 +261,10 @@ The lift takes effect for the next request: it stops receiving 451.
 
 | | Kill switch | Budget (hard mode) |
 |---|---|---|
-| Purpose | Unconditional block, fast | Spend cap with running counter |
+| Purpose | Block at once, whatever has been spent | Spend cap with running counter |
 | Trigger | Active state | `current_spend >= amount` |
 | HTTP status | `451 Unavailable For Legal Reasons` | `429 Too Many Requests` |
+| Calls that still pass | The six that [only stop spending](#calls-that-still-pass); none for a kill on the key itself | The same six |
 | Error code | `kill_switch_active` | `budget_exceeded` |
 | Order in proxy | First | After the kill-switch check |
 | Check | In memory, no database round-trip | Reads the running total per request |
@@ -261,7 +284,8 @@ Recommended kill-switch playbook during an incident:
 1. **Scope as narrowly as possible.** Start with `--scope agent --target <agent name>` or `--scope api_key --target <prefix>` — these are surgical. Avoid `--scope all` unless you genuinely cannot identify the cause.
 2. **Always record a reason.** It surfaces in the 451 response, gives downstream consumers (and on-call engineers) context, and lands in the audit log.
 3. **Deactivate as soon as the cause is fixed.** Kill switches are not auto-deactivating. A forgotten `--scope all` will leave the entire org's AI traffic blocked indefinitely.
-4. **Verify before deactivating.** Once you `kill undo`, the next request will hit the provider. Make sure the underlying issue (bug, leaked key, broken loop) is resolved first.
+4. **Verify before deactivating.** Once you `kill undo`, the next request will hit the provider. Make sure the underlying issue (a bug, a broken loop) is resolved first.
+5. **Cancel what is already running.** A batch job or a background response sent before the kill goes on at the provider. Cancel it through TOLVYN ([the calls that still pass](#calls-that-still-pass)) or in the provider's console.
 
 ---
 

@@ -14,7 +14,7 @@ Three categories of question that traditional logs cannot answer:
 
 - *"Did your finance team alter the spend numbers before the audit?"* — Application logs are mutable. They were designed for debugging, not financial evidence.
 - *"Prove your March AI cost is exactly the value you billed to the customer."* — Aggregating from mutable logs is a sticky note, not an audit trail.
-- *"Show me the exact request that was blocked when our budget hit 100%."* — The ledger records the enforcement decision (`allow` / `block`) alongside the cost.
+- *"Did anything go through after you stopped that team?"* — Each record says how its request went through: `allow`, or a `stop_` label for a call that only stops spending. A refused request has no record.
 
 The TOLVYN ledger is built on the premise that AI spend has crossed the threshold where standard observability stops being adequate. When your AI bill is bigger than your CI/CD bill, you need financial-grade evidence.
 
@@ -139,16 +139,18 @@ From `recordPayload`:
 | `model_id` | Exact model used (e.g. `gpt-4o-2024-08-06`) |
 | `model_family` | Normalized family (e.g. `gpt-4o`) |
 | `modality` | What the provider reported the request carried: `text`, or the non-text modalities joined by `+` (`audio`, `audio+image`). `text` also when the provider reports no per-modality counts, which is every provider but Google; `audio` for an OpenAI transcription, translation or text-to-speech call. Records written before November 2026 all read `text`, whatever the request carried: they are never rewritten, and each verifies as written. |
-| `tokens_input` / `tokens_output` | Provider-reported counts |
+| `tokens_input` / `tokens_output` | Provider-reported counts. Tokens read from a provider's cache or written to one are not in `tokens_input`: the record's cost includes them, and the request itself holds their counts |
 | `budget_status` | `ok`, `warning`, `exceeded` at request time |
-| `enforcement_action` | `allow` on every record — see the note below |
+| `enforcement_action` | `allow`, or `stop_batch`, `stop_response`, `stop_call` or `stop_live_session`; empty on the oldest records. See the note below |
 | `agent_id` | Format 2 only: the agent attributed to the request, or `null` |
 
-**A blocked request does not appear in the ledger at all.** The ledger is written only after a
-request has reached the provider and been metered, and a budget block returns its `429` before that
-point — so no row is created and `enforcement_action` is `allow` on every record it does contain.
-The field is retained because it is part of the hashed payload and removing it would invalidate every
-historical record's hash, not because it varies.
+**A blocked request does not appear in the ledger at all.** The ledger is written only for a request
+that was sent to the provider, and a budget or a kill switch refuses a request before that point — so
+no row is created, and `enforcement_action` is never `block`. It is `allow` for every request but the
+few that only stop spending: cancelling a batch job (`stop_batch`) or a background response
+(`stop_response`), or hanging up a realtime call (`stop_call`) or a live session
+(`stop_live_session`). Those carry their own label whether or not a budget or a kill switch applied,
+because they are [the only calls that pass one](kill-switch.md#calls-that-still-pass).
 
 Blocked requests are audited separately from this chain. If you need to prove that spend was
 *prevented*, that evidence is in the enforcement audit trail, not here.

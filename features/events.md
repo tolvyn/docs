@@ -61,8 +61,9 @@ TOLVYN records one, or, once TOLVYN detects incidents from traffic, when it dete
 ## Kill and Lift
 
 The Agents and Services pages, and the team table on the Overview, have a **Kill** button on each row. It stops every
-request from that agent, service or team at once: each is refused with `HTTP 451` before it reaches the provider. The
-page asks you to confirm and says what will stop.
+request from that agent, service or team at once: each is refused with `HTTP 451` before it reaches the provider, except
+[the six calls that only stop spending](kill-switch.md#calls-that-still-pass), such as cancelling a batch job. The page
+asks you to confirm and says what will stop.
 
 - **Kill** needs the write role or above.
 - **Lift** needs an admin or the owner.
