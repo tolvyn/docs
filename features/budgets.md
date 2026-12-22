@@ -58,7 +58,7 @@ When `mode = "hard"`, requests are rejected at the proxy **before the provider i
 
 ### How the check works (reservation-based pre-pay)
 
-TOLVYN **estimates the cost of each request before sending it to the provider**. The estimate is conservative on purpose: it counts the most the call can use, so that a call the budget admits is covered.
+TOLVYN **estimates the cost of each request before sending it to the provider**. The estimate is conservative on purpose: it counts the most the call can use, so that a call the budget admits is covered. One kind of call can still cost more than is held: a long run of the provider's own tool steps (below).
 
 - **Input:** one token for every byte of the request body (no token is shorter than a byte), plus 4,096 tokens for what the provider adds around the request. An inline audio part in a Google request is counted by its length, 25 tokens a second, instead of by its encoded bytes.
 - **Output:** the output limit the request sets, in the field its provider reads:
@@ -75,6 +75,13 @@ TOLVYN **estimates the cost of each request before sending it to the provider**.
 - **A text-to-speech call to OpenAI** is estimated at $0.00003 for each character of its text and instructions, and charged that.
 - **More than one answer** (`n`, `best_of`, `candidateCount`): the output is estimated once for each answer asked for.
 - **Gemini's long decode** (a request with a `continuationToken`, or with an output limit above 65,536 tokens): each step sends back the prompt and everything written so far as input. So the estimate counts the prompt and the whole limit as input, at most 1,048,576 tokens together, and the output of one step, at most 65,536. Set a lower limit to hold less. A limit TOLVYN cannot read (in quotes, in exponent form, 0 or below, or above 10,000,000) counts as the whole 1,048,576. A custom connection priced as Google is estimated the same way, and never at less than its whole limit as output.
+- **Input the provider keeps or fetches**, which the request body does not hold, is counted as well:
+  - a turn that continues an earlier answer by its id (`previous_response_id`): what that answer used, when TOLVYN recorded it for your account from the provider's own usage; otherwise the model's whole context window;
+  - an image given by its address or by a file id: the most the provider says one image can use, for each;
+  - any other input the provider keeps or fetches (a file, a document by its address, stored or cached content, an earlier item or reasoning named by its id alone): the model's whole context window;
+  - the provider's own tools (web search, fetch, code execution, MCP, an advisor, compaction): one more context window, at the dearest model the call names. A long run of tool steps can still cost more than is held.
+
+  For a model with no context window recorded, TOLVYN uses the largest it records for the model's family, then for its provider, then for any provider. A JSON request body that cannot be read to its end counts as the last two together: two context windows.
 
 For the other providers, a limit above 10,000,000 tokens is taken for a mistake: the estimate then uses `max_tokens` if the request sets it, otherwise the model's maximum output. `max_tokens` is counted at most 2,147,483,647.
 
@@ -107,6 +114,7 @@ When a request would breach the cap, the proxy returns **HTTP 429 Too Many Reque
 - `estimated_usd` is the conservative estimate that triggered the block; the cost recorded after a response counts the tokens the provider reports, and is usually lower.
 - `reserved_output_tokens` is the output the estimate assumed, and `output_limit_field` the request field that sets it for this provider. When the request set no output limit, setting that field to the most output you need lowers the estimate. When it did set one, the message names the limit and its field.
 - When the estimate uses a faster service tier's rate, the message says which, and how to ask for the standard one.
+- When the estimate counts input the provider keeps or fetches, the message says so, what the call would hold and what the budget has left: *This call would hold up to $…, because it continues an earlier answer the provider keeps, so what that answer used is held. This budget has $… left.* Two fields say the same: `hold_rule`, the reasons, comma-separated (`previous_answer`, `image_maximum`, `context_window`, `provider_tools`), and `remaining_usd`, what the budget has left. An approval-mode refusal carries them too.
 
 Six calls still pass a used-up budget, because each only stops spending that has already begun, such as cancelling a batch job. They are listed, with their limits, under [Calls that still pass](kill-switch.md#calls-that-still-pass).
 
