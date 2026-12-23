@@ -317,11 +317,14 @@ So the actual time between attempts is *retry-delay rounded up to the next 5-min
 
 ### Idempotency
 
-TOLVYN claims each delivery row at the start of a retry pass:
+Each attempt takes the delivery for 2 minutes, by moving `next_retry_at` ahead, and is counted as it starts. It lasts 5
+seconds at most, and then sets what comes next. If TOLVYN stops during an attempt, a later retry pass sends the delivery
+again, unless that was the fifth attempt.
 
 ```sql
-UPDATE webhook_deliveries SET next_retry_at = NULL
-WHERE id = $1 AND next_retry_at IS NOT NULL
+UPDATE webhook_deliveries SET attempt_count = attempt_count + 1,
+       next_retry_at = CASE WHEN attempt_count < 4 THEN now() + interval '2 minutes' END
+WHERE id = $1 AND next_retry_at <= now()
 ```
 
 If two ticks race (unusual but possible), only one wins the row. The losing tick exits without re-delivering. Each event delivers **at-least-once** — your endpoint should be idempotent on `X-Tolvyn-Delivery`.
@@ -333,8 +336,8 @@ If two ticks race (unusual but possible), only one wins the row. The losing tick
 Every attempt is recorded in `webhook_deliveries` with:
 
 - `status_code` (HTTP status from your endpoint, or `0` if connection error)
-- `attempt_count` (how many times this delivery has been tried)
-- `next_retry_at` (when the next attempt will happen, `NULL` if delivered or permanently failed)
+- `attempt_count` (how many times this delivery has been tried, an attempt under way included)
+- `next_retry_at` (when the next attempt may happen; during an attempt, 2 minutes ahead; `NULL` once delivered, permanently failed, or on the fifth attempt)
 - `delivered_at` (timestamp of the successful 2xx, `NULL` if not yet)
 - `error_message` (error string on failure)
 

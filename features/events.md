@@ -44,7 +44,7 @@ Where an event has a time window, it shows what happened to your traffic in it:
 - **Your client disconnected**: requests your own client stopped waiting for. These are not counted as failures.
 
 Request counts are written once a minute. While TOLVYN's database is unavailable they can lag by more than a minute,
-and a restart can lose up to the last minute's counts. Your requests, costs and ledger are never affected.
+and a crash can lose up to the last minute's counts. A planned restart normally writes them before it ends.
 
 ---
 

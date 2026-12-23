@@ -81,7 +81,7 @@ For standard requests on priced models, yes — costs come from the provider's o
 
 ## What is the tamper-evident ledger?
 
-Every request is appended to a SHA-256 hash-chained, HMAC-signed ledger, making any retroactive modification detectable — a tamper-evident audit trail for all AI spend. See [Tamper-Evident Ledger](../features/ledger.md).
+Each call TOLVYN records is appended to a SHA-256 hash-chained, HMAC-signed ledger, making any retroactive modification detectable — a tamper-evident audit trail for the AI spend that goes through TOLVYN. See [Tamper-Evident Ledger](../features/ledger.md) and [what can be missing](../features/ledger.md#what-can-be-missing).
 
 ---
 

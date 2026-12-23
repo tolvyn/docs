@@ -248,7 +248,7 @@ requires no secret.
 
 - Every cost figure in the ledger is the value TOLVYN saw when the request was metered. It was not changed retroactively.
 - **Within the range you verify, the sequence is contiguous** — nothing was inserted between two records, and nothing was removed from inside the range. Sequence numbers are the check: a gap means a record that once existed is gone, and verification reports it. Note the scope — this is a statement about the range verified, not about the chain as a whole. See *What it does NOT prove*.
-- The cost and attribution of every request that **reached a provider** are recorded contemporaneously with that request. Blocked requests are not in this chain (see *What goes in every record*).
+- The cost and attribution of each recorded request were written when that request finished. Blocked requests are not in this chain (see *What goes in every record*), and some calls can be missing (see [What can be missing](#what-can-be-missing)).
 - The total cost over any time range can be computed from the verified ledger and is **mathematically equivalent** to the sum of `cost_microdollars` across those records.
 
 ### What it does NOT prove
@@ -272,6 +272,21 @@ requires no secret.
 - **Attribution is not kept indefinitely.** Ledger records are kept; the attribution fields on old requests are
   redacted at the plan's window — see [Retention and the verified
   range](#retention-and-the-verified-range).
+
+---
+
+## What can be missing
+
+A call that goes through TOLVYN is recorded once it finishes. These can leave no record, though the provider may still
+charge for them:
+
+- **A crash.** If TOLVYN or its database fails while a call is open, or just as it ends, that call may not be recorded.
+- **A call cut short.** A planned restart of TOLVYN waits up to 20 seconds for open calls. A call that takes longer is cut
+  and may not be recorded. The same goes for a call that reaches TOLVYN's time limit before the provider starts to answer.
+- **SDK fail-open.** When a TOLVYN SDK cannot reach TOLVYN and you gave it a provider key, it sends the call straight to the
+  provider. TOLVYN never sees that call. See [Integration modes](../integration-modes.md).
+
+[Reconciliation](reconciliation.md) compares TOLVYN's total with your provider's invoice, and shows a gap.
 
 ---
 
