@@ -708,7 +708,7 @@ What you sent is the three together, and that is what the dashboard shows as Tok
 | Field | What it says |
 |---|---|
 | `spend_unseen` | how many of the requests may cost more at your provider than the total shows: batch submissions, background responses, and calls TOLVYN does not recognise. See [Metering Accuracy](../features/metering-accuracy.md#where-it-currently-under-counts) |
-| `advisor_charged` | Claude requests with an advisor that have no known cost, as `count`, and what your budgets were charged for them, as `ceiling_microdollars` and `ceiling_usd`. See [Metering Accuracy](../features/metering-accuracy.md#claudes-compaction-and-advisor-steps) |
+| `advisor_charged` | Claude requests with an advisor or a [fallback model](../features/metering-accuracy.md#claudes-fallbacks-and-refusals) that have no known cost, as `count`, and what your budgets were charged for them, as `ceiling_microdollars` and `ceiling_usd`. See [Metering Accuracy](../features/metering-accuracy.md#claudes-compaction-and-advisor-steps) |
 
 **`requests` counts requests the provider SERVED; `error_count` counts the rest.**
 Every usage aggregate reports the pair, and every figure beside them — cost,
@@ -814,6 +814,8 @@ Some of the marks in `notes`:
 | `cache_write_assumed` | how many of a Gemini 4 prompt's tokens are [priced as written to Google's cache](../features/metering-accuracy.md#gemini-4-cache-writes), because the answer did not say |
 | `cache_write_reported` | the same, from the answer: the field's name and its number |
 | `advisor` | the other models a Claude request consulted, with their tokens and cost, which are in the request's own |
+| `fallback` | every model a Claude request with a [fallback](../features/metering-accuracy.md#claudes-fallbacks-and-refusals) ran on, in order, with its tokens and cost, which are in the request's own |
+| `refusal_not_billed` | the category of a Claude refusal that Anthropic does not bill: recorded at $0, its tokens kept |
 | `priced_as` | the model whose price was used, when a provider serves the request's model with another |
 | `stop_passed` | what a call that only stops spending passed: `kill`, `budget` or `kill,budget` |
 
@@ -856,7 +858,9 @@ Detail view for one end customer.
 Single request with full metadata, ledger linkage, and tag map. It carries `requested_model`, `model_substituted`,
 `latency_tolvyn_ms` and `latency_provider_ms` as above, and `requested_tier` and `served_tier`: the processing tier your request asked for and the tier the provider
 reported serving. `served_tier` comes only from the provider's response, never from your request, and it is the tier the
-request was billed at; it is `null` when the provider reported none.
+request was billed at; it is `null` when the provider reported none. A Claude request that ran on a fallback model has a
+speed for each attempt, in its notes. `notes` holds TOLVYN's own marks on the request, as the CSV export does; it is
+absent when there are none.
 
 ### `GET /v1/usage/timeseries`
 

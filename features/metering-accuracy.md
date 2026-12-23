@@ -18,7 +18,7 @@ A request is recorded at the rate of the tier the provider says served it: OpenA
 | Tag | What it says |
 |---|---|
 | `requested_mode` | the tier the request asked for |
-| `served_mode` | the tier the provider says served it |
+| `served_mode` | the tier the provider says served it. When a [fallback model](#claudes-fallbacks-and-refusals) answered, the speed stated for that model, and empty when none is |
 | `mode_not_honoured` | the provider served another tier than the one asked for |
 | `tier_unpriced` | a tier TOLVYN has no rate for: the cost is the standard rate's |
 
@@ -78,6 +78,24 @@ When Claude shortens a long conversation, or consults another model as an adviso
 When TOLVYN has no price for one of the models, the request's cost is left empty. Your budgets are charged for all its tokens at the highest rate the provider can bill, and that charge stands. The Overview and Requests pages say how many such requests there are, and what your budgets were charged for them.
 
 A request recorded before TOLVYN read these steps keeps the cost it was recorded with, which left them out. It is noted `usage_total_mismatch`, and your budgets were charged for the difference.
+
+## Claude's fallbacks and refusals
+
+When a Claude request sets `fallbacks` and a model declines it, Anthropic runs it again on another model in the same call, and bills each attempt at the price of the model that ran it. TOLVYN records such a request at the sum of its attempts, each at its own model's price. The request is recorded under the model that answered, its token counts hold every attempt's, and its `notes` list the attempts, as `fallback`: each model, whether it declined, its tokens and their cost.
+
+The full cost of a call with a fallback appears under the model that answered, including any billed attempt by a model that declined. Request Detail, which opens when you click the request on the Requests page, lists each one.
+
+Anthropic does not bill a refusal that came before any output in the categories `cyber`, `cryptanalysis` and `general_harms`, or with a `null` category. TOLVYN records it at **$0** and keeps its tokens, whether or not the request set `fallbacks`. The request is noted `refusal_not_billed`, or its attempt `not_billed`, with the category. Every other refusal is recorded at its full price: one after some output, one in any other category, and one whose answer does not state its category.
+
+**Fast mode:** an attempt is priced at the speed the answer states for it. Anthropic states only one attempt's, so each of the others is priced at the speed your request asked for it, and noted `speed=fast_requested` when that is fast. When your request says it two ways, the dearer is used. When Anthropic ran it at standard speed because your fast mode limit was reached, the recorded cost is higher than Anthropic's. A model Anthropic gives no fast mode is priced at its standard rate.
+
+When TOLVYN has no price for one of the attempts, or no fast rate for one in fast mode, the request's cost is left empty. Your budgets are charged for all its tokens at the highest rate the provider can bill, and that charge stands.
+
+**What this does not cover yet:**
+
+- When a stream is cut after another model took over, Anthropic's list of the attempts never arrives. The request is recorded under the model that opened the stream, and the second model's input is not in its cost.
+- A hard budget holds one attempt before the call, at the model you asked for. The cost of the others is charged when the answer arrives, so such a call can pass the budget.
+- A request recorded before TOLVYN read these attempts keeps the cost it was recorded with: every attempt at one model's price, and an unbilled refusal at its full price.
 
 ## Calls that are not model calls
 
