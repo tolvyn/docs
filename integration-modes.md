@@ -299,8 +299,8 @@ openAIApiKey: 'sk-...'            // add fallback key
   local stub, 1 Nov 2026) it added about 5 ms at p50. No production figure is published.
 - SDK fail-open: fallback only when TOLVYN was not reached — a connection failure (refused, DNS, TLS, connect timeout) or TOLVYN's own `503` with `X-Tolvyn-Unavailable: 1`. **Not** on a provider's `503`, any other `5xx`, `429`, `451`, or a timeout after the request was sent (TOLVYN may already have forwarded it)
 - No prompt modification: TOLVYN does not modify your prompts or messages. It adds one field, which asks for token counts, to a streamed OpenAI chat or text completion ([every change to a call, listed](reference/api.md#what-tolvyn-changes-in-a-call))
-- No response modification: TOLVYN does not modify provider responses. It leaves out one chunk, the token counts it asked for on a streamed OpenAI chat or text completion, unless you asked for them too
-- No content storage: TOLVYN stores metadata (model, tokens, cost, latency) only, not prompt text or response content
+- Provider responses: you receive the provider's answer as it was sent, with one exception. On a streamed OpenAI chat or text completion, the chunk of token counts that TOLVYN asked for is left out, unless you asked for token counts too ([every change to a call, listed](reference/api.md#what-tolvyn-changes-in-a-call))
+- No content storage: TOLVYN stores metadata only (such as model, tokens, cost and latency), not prompt text or response content. For the items in an OpenAI Responses answer it also stores, for about 30 days (or your plan's retention, if shorter), a hash of each id, a token count and the size of the text
 
 **Outside what TOLVYN covers:**
 - Provider availability (OpenAI, Anthropic, Google, DeepSeek outages are outside TOLVYN's control)

@@ -233,7 +233,7 @@ TOLVYN stores **metadata only**:
 
 | What we store | What we never store |
 |---|---|
-| Model ID, token counts, cost, latency, status, the service tier, and the provider's ids of the request | Prompt text |
+| Model ID, token counts, cost, latency, status, the service tier, and the provider's ids of the request; for the items in an OpenAI Responses answer, a hash of each id, a token count and the size of the text | Prompt text |
 | `X-Tolvyn-User` value (e.g. email or ID) | Response text |
 | `X-Tolvyn-Team`, `X-Tolvyn-Service`, `X-Tolvyn-Agent`, `X-Tolvyn-End-Customer` | Tool call arguments or results |
 | Request timestamp, IP, user-agent | File / image attachment contents |
