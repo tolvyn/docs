@@ -12,7 +12,7 @@ Two things change: the base URL and how you authenticate. Everything else stays 
 | Auth | `x-portkey-api-key: pk_...` | `Authorization: Bearer tlv_live_...` |
 | Provider key | Virtual key (`x-portkey-virtual-key`) | Stored encrypted server-side (set once in dashboard) |
 
-Your prompts, models, parameters, and response format are unchanged, with one exception: a streamed chat completion ends with one more chunk, which holds its token counts and an empty `choices` list ([what TOLVYN changes in a call](../reference/api.md#what-tolvyn-changes-in-a-call)).
+Your prompts, models, parameters, and response format are unchanged ([the few things TOLVYN changes in a call](../reference/api.md#what-tolvyn-changes-in-a-call)).
 
 ---
 

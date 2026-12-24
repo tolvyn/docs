@@ -56,7 +56,7 @@ A usage count a gateway reports below 0 or above 2,147,483,647 is not used: the 
 
 ## Very large answers
 
-Every answer is passed to you whole and unchanged, whatever its size. For metering, TOLVYN keeps the first and the last megabyte of an answer; an answer of 2 MB or less is metered whole. For a larger answer, the counts come from the provider's usage report in those parts, which is where OpenAI, Anthropic, Google and DeepSeek put it, and the request is tagged `answer_over_limit` with the answer's size in bytes. When the usage report is not in those parts, the request is still recorded: its counts are estimated from the request and from the answer's size, marked estimated, and tagged the same way. An estimate can be above or below what the provider counts.
+Every answer is passed to you whole, whatever its size; the one thing left out is [a chunk of token counts you did not ask for](../reference/api.md#what-tolvyn-changes-in-a-call). For metering, TOLVYN keeps the first and the last megabyte of an answer; an answer of 2 MB or less is metered whole. For a larger answer, the counts come from the provider's usage report in those parts, which is where OpenAI, Anthropic, Google and DeepSeek put it, and the request is tagged `answer_over_limit` with the answer's size in bytes. When the usage report is not in those parts, the request is still recorded: its counts are estimated from the request and from the answer's size, marked estimated, and tagged the same way. An estimate can be above or below what the provider counts.
 
 ## Where it currently under-counts
 
