@@ -16,7 +16,7 @@ Two things change: the base URL and your API key. Everything else stays the same
 > whatever base you give them. An earlier version of this page dropped it, which
 > produced a `404` on the first call after migrating.
 
-Your prompts, models, parameters, and response format are unchanged.
+Your prompts, models, parameters, and response format are unchanged, with one exception: a streamed chat completion ends with one more chunk, which holds its token counts and an empty `choices` list ([what TOLVYN changes in a call](../reference/api.md#what-tolvyn-changes-in-a-call)).
 
 ---
 

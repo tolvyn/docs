@@ -1,6 +1,6 @@
 # Migrate to TOLVYN
 
-TOLVYN sits in front of any AI proxy or direct OpenAI integration: the request and response shapes are unchanged, so your call sites stay as they are. What changes is the base URL, the key you send, and one piece of setup — registering your provider key with TOLVYN.
+TOLVYN sits in front of any AI proxy or direct OpenAI integration: the request and response shapes are the provider's, so your call sites stay as they are ([the few things TOLVYN changes in a call](../reference/api.md#what-tolvyn-changes-in-a-call)). What changes is the base URL, the key you send, and one piece of setup — registering your provider key with TOLVYN.
 Pick your migration path:
 
 | From | Time | Difficulty |

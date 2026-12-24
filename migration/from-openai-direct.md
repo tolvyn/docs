@@ -12,7 +12,7 @@ Two lines of your code change. There is a step before them that is not code.
 
 Steps 2 and 3 are the two lines. Step 1 is why the first request after a five-minute migration sometimes returns a 409 instead of a completion.
 
-Your prompts, models, parameters, and response format are completely unchanged. TOLVYN speaks OpenAI's API natively.
+Your prompts, models, parameters, and response format are unchanged, with one exception: a streamed chat completion ends with one more chunk, which holds its token counts and an empty `choices` list ([what TOLVYN changes in a call](../reference/api.md#what-tolvyn-changes-in-a-call)). TOLVYN speaks OpenAI's API natively.
 
 ---
 

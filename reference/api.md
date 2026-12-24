@@ -1406,6 +1406,18 @@ curl https://proxy.tolvyn.io/v1/proxy/deepseek/chat/completions \
 
 DeepSeek may answer as a different model name than the one you sent (for example `deepseek-v4-flash`); usage shows the name DeepSeek reports, at that model's rate. The older names `deepseek-chat` and `deepseek-reasoner` still work.
 
+### What TOLVYN changes in a call
+
+The provider receives the body you sent, byte for byte, and you receive the body it answers. These are the only changes:
+
+- **A streamed OpenAI call to `/v1/chat/completions` or `/v1/completions`.** TOLVYN adds `"stream_options": {"include_usage": true}`, or sets `include_usage` to `true` in the `stream_options` you sent. Without it OpenAI streams no token counts, and the call's cost could only be estimated. OpenAI then sends one more chunk just before `data: [DONE]`: it holds `usage`, and its `choices` list is empty. You receive that chunk whether or not you asked for it, so check that `choices` is not empty before you read `choices[0]`. No other route, and no other provider, is sent a field you did not send.
+- **Your keys.** Your TOLVYN key is taken out, and your provider key goes in the header that provider reads. A `key` parameter in a Google address is removed.
+- **Headers that are not sent on.** `X-Tolvyn-*`, `Helicone-*` and `X-Portkey-*`; cookies and proxy credentials; and the headers that say where a call came from (`Forwarded`, `X-Forwarded-*`, `X-Real-IP`, `True-Client-IP`, `CDN-Loop`, and `CF-*` except Cloudflare AI Gateway's `cf-aig-*`). `Accept-Encoding` is TOLVYN's own: it asks for a compressed answer and passes it to you uncompressed.
+- **Anthropic's version.** `anthropic-version` is always sent as `2023-06-01`, whatever version your call names.
+- **An OpenAI path without `/v1`.** `/chat/completions` is sent as `/v1/chat/completions`.
+- **A custom connection.** The address, the query parameters and the key header are the ones you set for it.
+- **A call that only stops spending,** while a kill switch or a used-up budget applies: [only its address is sent](../features/kill-switch.md#calls-that-still-pass).
+
 ### Proxy-specific status codes
 
 | Status | Meaning |
