@@ -2,9 +2,9 @@
 
 The ledger is TOLVYN's answer to the question: **how do I prove what my AI costs were on a specific date, to an auditor who doesn't trust my dashboard?**
 
-Every request **metered** by TOLVYN is recorded in a SHA-256 hash-chained, HMAC-signed ledger. The chain is verifiable end-to-end at any time. Tampering with any historical record breaks the chain at that point — detectably, without external consensus, in milliseconds.
+When TOLVYN meters a request, it writes a record of it to a SHA-256 hash-chained, HMAC-signed ledger, in the same transaction. The chain is verifiable end-to-end at any time. Two kinds of metered request have no record: one whose ledger write failed, and one whose cost was not known when it ran, such as a model TOLVYN had no price for. Neither leaves a gap in the chain: see [What it does NOT prove](#what-it-does-not-prove). Tampering with any historical record breaks the chain at that point — detectably, without external consensus, in milliseconds.
 
-This is what separates TOLVYN from "AI usage analytics." Analytics dashboards can be edited. Audit ledgers cannot.
+This is what separates TOLVYN from "AI usage analytics." An analytics dashboard can be edited without a trace. A ledger record that is edited no longer matches its hash, and verification shows where. The one exception is someone who also holds the signing secret: see [HMAC signing](#hmac-signing).
 
 ---
 
@@ -64,8 +64,7 @@ Every ledger row's `record_hash` is `SHA-256` of a **canonical JSON serializatio
 Getting this wrong is the single most common reason an independent verifier fails to reproduce our
 hashes, so the canonical form is worth stating exactly:
 
-- **No whitespace at all.** No newlines, no indentation, no space after `:` or `,`. The hashed bytes
-  are one line beginning `{"tenant_id":"…`.
+- **No whitespace at all.** No newlines, no indentation, no space after `:` or `,`. The hashed bytes are one line. In format 2 it begins `{"record_format_version":2,"tenant_id":"…`; in format 1, `{"tenant_id":"…`.
 - **Fields in the order shown**, which is the struct's declaration order — *not* alphabetical. Do not
   sort the keys. A JSON canonicalization library that sorts keys (RFC 8785/JCS, for one) will fail on
   every record.
@@ -267,8 +266,7 @@ requires no secret.
   logged and alerted rather than silent, but **it leaves no trace in the chain**: sequence numbers are
   allocated from the highest existing record at insert time, so a rolled-back append consumes no
   number and the next record takes the one it would have used. There is no gap for verification to
-  find. A verified chain therefore proves that the records you hold are intact and consecutive; it
-  does not prove that a record was written for every request you were billed for.
+  find. A verified chain therefore proves that the records you hold are intact and consecutive; it does not prove that a record was written for every request you were billed for. A request whose cost was not known when it ran has no record either, because a record cannot hold an unknown cost. None is added later, even once TOLVYN has the price. The request itself is on the Requests page, marked `unpriced`, and your budgets are charged for it.
 - **Attribution is not kept indefinitely.** Ledger records are kept; the attribution fields on old requests are
   redacted at the plan's window — see [Retention and the verified
   range](#retention-and-the-verified-range).
@@ -369,30 +367,22 @@ whose window covers the period.
 
 ### CFO reporting
 
-When the CFO asks "did we really spend $12K on AI in March?", run `GET /v1/ledger/verify` for March's sequence range. If `valid: true`, the sum of `cost_microdollars` in that range *is* the answer — verifiably, mathematically.
+When the CFO asks "did we really spend $12K on AI in March?", run `GET /v1/ledger/verify` for March's sequence range. If `valid: true`, the sum of `cost_microdollars` in that range is what the ledger recorded for March, unaltered (see [HMAC signing](#hmac-signing) for the one exception). It leaves out requests that had no known cost when they ran: for March, the Requests page says how many are still unpriced, and the Overview page how many were priced later. Use [Reconciliation](reconciliation.md) to compare your requests' cost with an OpenAI, Anthropic or Google invoice.
 
 ### Incident response
 
-When something looks wrong on the dashboard, run a chain verification first. If the chain is valid,
-the dashboard is reflecting the truth and the issue is upstream, in metering or pricing.
+When something looks wrong on the dashboard, run a chain verification first. If the chain is valid, the costs in the ledger were not altered. The dashboard's totals come from your requests, not from the ledger, so compare the two for the same period. If they agree, look next at metering, pricing, or a call that was never recorded. If they differ, look first for requests priced after they ran, which have no ledger record.
 
 If verification reports invalid, check *which kind* of failure it is before concluding anything about
 your data:
 
-- **A `previous_hash` mismatch on the first record of the range, and only there.** Usually a missing
-  anchor rather than tampering. Verification checks the first record against the hash of the record
-  immediately before it; if that predecessor is unavailable — you started the range mid-chain, or it
-  aged out of your retention window — there is nothing to anchor against and verification stops
-  there. Re-run starting **one sequence number above the lowest record you still hold**, so the first
-  record in the range has a real predecessor. If that passes, everything you hold is intact. Starting
-  from the lowest surviving record will *not* clear it: that record's predecessor is precisely what is
-  missing.
+- **A `previous_hash` mismatch on the first record of the range.** This one is real too. A range may start anywhere in the chain: verification reads the record just before it and checks the first record against that one's hash. A mismatch means the record before the range is missing or altered, or the first record is. Retention never deletes a ledger record, so it is not one that expired. Verify again from sequence 1 to find where the chain first breaks. To check the records after a missing one, start **one sequence number above the first record that follows it**: if that passes, those are intact, but the missing record still needs an explanation.
 - **A mismatch in the middle of the range, or a sequence gap.** This one is real. Something altered or
   removed records that should be there. Restore from backup and investigate.
 
 ### Customer audit
 
-For SaaS customers who need a verified report of AI usage on their behalf, filter the ledger by `hierarchy_path` (which encodes attribution) or `X-Tolvyn-End-Customer` (joined via `request_id` → `requests` table). Export the slice — the `record_hash`, `previous_hash` and `hmac_signature` columns travel with it — and the customer verifies the chain independently. As with any other hand-off, they verify the hash chain without the signing secret, which is never shared.
+To report one customer's AI usage, export the ledger CSV and keep that customer's rows, by `hierarchy_path` or by matching `request_id` to your requests for that `X-Tolvyn-End-Customer`. Such a slice is a report, not proof. The customer cannot verify it: the records between its rows are missing, so the links do not join, and the CSV does not carry every hashed field. A signed [evidence package](evidence-packages.md) (Scale and Enterprise) can be verified independently, but it holds every record of your account for the period, your other customers' included. Give it to an auditor, not to one customer.
 
 ---
 
