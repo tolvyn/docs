@@ -2,7 +2,11 @@
 
 ## Does TOLVYN read my prompts or responses?
 
-No. TOLVYN does not log, store, or inspect the content of your prompts or AI responses. Only metadata is recorded: model, token counts, cost, attribution tags, latency, and status code. Request and response bodies pass through the proxy without being written to disk.
+Only while a call passes through, to forward it, apply your budgets and count what it used. TOLVYN does not log or keep the content of your prompts or AI responses.
+
+For each call it records metadata: model, token counts, cost, attribution tags, latency, status code, the service tier, and the provider's ids of the request.
+
+For the model's messages, reasoning and calls to your tools in an OpenAI Responses answer, it also stores hashes of their ids, of the answer's id and of the connection and model, the answer's output token count, and the size of each one's text. They are kept for about 30 days, or your plan's retention if that is shorter, so that a budget can count an item your code sends back by its id.
 
 ---
 
