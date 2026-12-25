@@ -135,10 +135,10 @@ Budget/enforcement checks are themselves fail-open: a TOLVYN-side error never bl
 
 ## 8. What TOLVYN does NOT do
 
-- **No prompt storage** — request bodies are never stored or logged.
+- **No prompt storage** — TOLVYN does not log or keep the text of your requests.
 - **No response storage** — provider responses stream through and are not retained.
 - **No model hosting** — TOLVYN is a proxy and control plane, not a model provider.
-- **No content filtering** — TOLVYN does not inspect or modify prompt/completion content.
+- **No content filtering** — TOLVYN does not filter or modify prompt/completion content. As a call passes through, TOLVYN's software reads the request and the answer only to forward them, apply your budgets and count what was used.
 - **Attribution tags are stored as you send them** — if a user, end-customer, service or agent value
   is personal data, TOLVYN stores it as such. Send neutral identifiers where you can; see
   [End customers](../features/end-customers.md) for how to avoid sending personal data.

@@ -269,7 +269,7 @@ A common middle ground: send the stable opaque id and map it to a display name i
 
 The `X-Tolvyn-End-Customer` value is stored as you sent it. If you send `acme-corp`, that's what TOLVYN stores. If your customers' identifiers are PII (e.g. their company email), prefer an opaque internal ID (a UUID or numeric ID from your auth system) that maps back to the customer only inside your own systems.
 
-TOLVYN never reads prompt content. Customer identifiers are the only customer data persisted.
+As a call passes through, TOLVYN's software reads the request and the answer only to forward them, apply your budgets and count what was used. It does not keep the text of either. What it stores about your customers is the identifiers and labels your code sends.
 
 ---
 

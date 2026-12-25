@@ -1,10 +1,6 @@
 # Team Insights
 
-Team Insights breaks AI usage down by individual team member so you can identify high performers, spot people who would benefit from training, and share what works across the team. **This is not a surveillance tool.** TOLVYN never reads or stores prompt content — only metadata about *how much* and *what model*, never *what was said*.
-
-From the dashboard:
-
-> *TOLVYN surfaces aggregated team patterns. Individual prompt content is never read or stored.*
+Team Insights breaks AI usage down by individual team member so you can identify high performers, spot people who would benefit from training, and share what works across the team. **This is not a surveillance tool.** As a call passes through, TOLVYN's software reads the request and the answer only to forward them, apply your budgets and count what was used. It does not keep the text of either. What it records is metadata: *how much* and *what model*, not *what was said*.
 
 ---
 
@@ -95,12 +91,12 @@ Default lookback is 30 days. Override with `?from=YYYY-MM-DD&to=YYYY-MM-DD`. Top
 
 ## What is not tracked
 
-- Prompt text — never read, never stored
-- Response text — never read, never stored
-- File attachments — never read, never stored
+- Prompt text — not kept
+- Response text — not kept
+- File attachments — not kept
 - Personal identifiers beyond the value you put in `X-Tolvyn-User`
 
-The TOLVYN proxy reads the response body only to extract token counts (`usage` JSON in OpenAI/Anthropic responses). Nothing else from the response is persisted.
+As a call passes through, TOLVYN's software reads the request and the answer only to forward them, apply your budgets and count what was used. It does not keep the text of either. What it stores is in the [privacy note](#privacy-note) below.
 
 ---
 

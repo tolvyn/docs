@@ -271,7 +271,7 @@ Every dollar figure in a savings finding is an **estimate**. Sources of inaccura
 - **Downgrade ratios are hardcoded** per family (not based on your actual prompt complexity)
 - **Cache savings assume** 30% of input tokens are cacheable and 65% of cost is input — true for some workloads, off by 2× for others
 - **Pricing drift** — savings are computed at the prices in effect during the 30-day window. A pricing change mid-window can skew estimates
-- **No prompt analysis** — TOLVYN doesn't look at prompt content, so it can't tell you whether a cheaper model would actually produce acceptable output
+- **No prompt analysis** — savings are worked out from the recorded metadata. TOLVYN does not keep the text of your prompts, so it can't tell you whether a cheaper model would actually produce acceptable output
 
 Treat findings as a hit-list to investigate, not as an amount you will save.
 
