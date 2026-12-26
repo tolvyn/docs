@@ -89,15 +89,18 @@ These clients stop waiting on their own unless you set another timeout (versions
 | Python: `openai`, `anthropic`; TOLVYN's `OpenAI`, `Anthropic` and `DeepSeek` | after 10 minutes in which nothing arrives |
 | Python: `google-genai` | never |
 | Python: Google's older `google-generativeai`; TOLVYN's `Google` | after 10 minutes |
-| Node.js: `openai` 4, `@anthropic-ai/sdk` 0.20 | after 10 minutes, if the answer has not begun |
+| Node.js: `openai` 4, `@anthropic-ai/sdk` 0.20; TOLVYN's `OpenAI`, `Anthropic` and `DeepSeek` from 1.0.16 | after 10 minutes, if the answer has not begun |
 | Node.js: `@google/genai` | never |
-| Node.js: TOLVYN's `OpenAI`, `Anthropic`, `DeepSeek` and `Google`; Google's older `@google/generative-ai` | after 5 minutes in which nothing arrives. This is the limit of Node.js's own `fetch`; a longer `timeout` does not change it, so stream a call that can take longer |
+| Node.js: TOLVYN's `Google` from 1.0.16 | after 5 minutes in which nothing arrives; a `timeout` you set replaces this limit |
+| Node.js: Google's older `@google/generative-ai`; TOLVYN's four clients before 1.0.16 | after 5 minutes in which nothing arrives. This is the limit of Node.js's own `fetch`; a longer `timeout` does not change it. For TOLVYN's clients, update |
 | Go: `openai-go` 1.12; TOLVYN's OpenAI, Anthropic and DeepSeek clients from v0.1.7 | never |
 | Go: TOLVYN's clients before v0.1.7, with fail-open on | after 30 seconds, if the answer has not begun. Update |
 | Go: `anthropic-sdk-go` 1.43; Google's older `generative-ai-go`; TOLVYN's Google client | after 10 minutes |
 | Go: `google.golang.org/genai` | never |
 
-After they stop, the OpenAI and Anthropic clients for Python and Node.js, and TOLVYN's OpenAI, Anthropic and DeepSeek clients for Go before v0.1.7, send the call again on their own, up to twice. Each time, your provider may bill it, TOLVYN records it and your budgets are charged. To have a call sent only once, set `max_retries` (Python) or `maxRetries` (Node.js) to 0.
+After they stop, these clients send the call again on their own, up to twice: the OpenAI and Anthropic clients for Python and Node.js; TOLVYN's `OpenAI`, `Anthropic` and `DeepSeek` for Python, and for Node.js before 1.0.16; TOLVYN's OpenAI, Anthropic and DeepSeek clients for Go before v0.1.7. Each time, your provider may bill it, TOLVYN records it and your budgets are charged. To have a call sent only once, set `max_retries` (Python) or `maxRetries` (Node.js) to 0.
+
+From 1.0.16, TOLVYN's Node.js clients send a call that timed out again only if you set `maxRetries` yourself. See [Timeouts and retries](../sdks/nodejs.md#timeouts-and-retries).
 
 ## A request that arrives too slowly
 

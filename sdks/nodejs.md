@@ -8,7 +8,7 @@
 > Go page is the one that was read against source.
 The `tolvyn` npm package wraps the official `openai`, `@anthropic-ai/sdk`, and `@google/generative-ai` SDKs so requests route through the TOLVYN proxy. Existing application code stays the same; you change the import and add a TOLVYN API key.
 
-Current version: **1.0.15**.
+Current version: **1.0.16**.
 
 ---
 
@@ -91,7 +91,7 @@ interface TolvynOpenAIOptions extends Omit<ClientOptions, 'apiKey' | 'baseURL'> 
 }
 ```
 
-`OpenAI` extends `OpenAIBase` (`openai`'s default export). All native `ClientOptions` except `apiKey` and `baseURL` pass through to the parent — `timeout`, `maxRetries`, `defaultQuery`, `fetch`, etc. all work. A `timeout` above 5 minutes has no effect on a call that sends nothing back for 5 minutes: Node.js's own `fetch` ends it then, and the client sends it again. See [Client timeouts](../features/metering-accuracy.md#client-timeouts).
+`OpenAI` extends `OpenAIBase` (`openai`'s default export). All native `ClientOptions` except `apiKey` and `baseURL` pass through to the parent — `timeout`, `maxRetries`, `defaultQuery`, `fetch`, etc. all work. See [Timeouts and retries](#timeouts-and-retries).
 
 ---
 
@@ -167,7 +167,7 @@ As of v1.0.6, the class is named `Google` in source (was `TolvynGoogle` internal
 
 ### Google differences from OpenAI / Anthropic
 
-- The interface is **not** `Omit<ClientOptions, ...>` — Google's SDK does not expose a constructor options interface to extend, so `TolvynGoogleOptions` stands alone. Pass-through fields like `timeout` are not available.
+- The interface is **not** `Omit<ClientOptions, ...>` — Google's SDK does not expose a constructor options interface to extend, so `TolvynGoogleOptions` stands alone. A `timeout` goes in the second argument of `getGenerativeModel()` or of the call. See [Timeouts and retries](#timeouts-and-retries).
 - The TOLVYN proxy URL is applied per-call by `getGenerativeModel()`, not stored as a base URL on the client. Multiple `Google` instances in the same process are safe — no global state.
 - The TOLVYN API key is sent to Google's SDK and forwarded as `x-goog-api-key`. The TOLVYN proxy reads `x-goog-api-key` as a Bearer-auth fallback.
 
@@ -376,11 +376,31 @@ TypeScript with `"module": "commonjs"` or `"node16"`/`"nodenext"` works without 
 
 ---
 
+## Timeouts and retries
+
+From 1.0.16. Before it, every client stopped after 5 minutes in which nothing arrived, even with a longer `timeout`, and `OpenAI`, `Anthropic` and `DeepSeek` then sent the call again, up to twice.
+
+`timeout` is in milliseconds. Set it longer than your slowest call.
+
+| Client | Where you set `timeout` | If you do not |
+|---|---|---|
+| `OpenAI`, `Anthropic`, `DeepSeek` | on the client or for the call: the wait for the answer to begin | 10 minutes |
+| `Google` | in the second argument of `getGenerativeModel()` or of the call: the whole call, a stream included | 5 minutes in which nothing arrives |
+
+Once an answer has begun, `OpenAI`, `Anthropic` and `DeepSeek` end it after a silence longer than `timeout` by one second, and never before 5 minutes of silence. Connecting to TOLVYN is given up after 10 seconds, and the call then [fails open](#fail-open-behavior). With a `timeout` under 10 seconds, a connection that hangs ends in a timeout error instead, and does not fail open; a refused one still does. If you pass your own `fetch`, its limits apply. If you set a global dispatcher of your own (`setGlobalDispatcher`), it is used, but these limits replace its `headersTimeout` and `bodyTimeout`.
+
+**A call that was sent and timed out is not sent again**, because the provider may still be working on it and bill it. To have it sent again, set `maxRetries` (on the client or for the call): each attempt is then a call of its own, recorded and charged to your budgets. Other failures are retried as the provider's own SDK does: up to twice for `OpenAI`, `Anthropic` and `DeepSeek`, never for `Google`. A retry after a connection that was lost once the call was sent can be billed twice. `maxRetries: 0` turns every retry off.
+
+TOLVYN itself ends a call after some minutes, and a call you give up is charged to your budgets at the most it can have cost: see [Client timeouts](../features/metering-accuracy.md#client-timeouts).
+
+---
+
 ## Version and changelog
 
 | Version | Notes |
 |---|---|
-| 1.0.15 | Current. A proxy URL must start with `https://` (`http://` only for localhost and loopback); redirects from the proxy are not followed; Google fail-open goes direct only when the request was never sent to TOLVYN, and its direct request carries no credentials from custom headers; a retry made by the client itself does not go direct; requires `openai` 4.63.0 or later. |
+| 1.0.16 | Current. Your `timeout` decides how long a call may take, not the 5 minutes of Node.js's own `fetch`; on `Anthropic`, a `timeout` set on the client now takes effect; a call that was sent and timed out is sent again only if you set `maxRetries`. |
+| 1.0.15 | A proxy URL must start with `https://` (`http://` only for localhost and loopback); redirects from the proxy are not followed; Google fail-open goes direct only when the request was never sent to TOLVYN, and its direct request carries no credentials from custom headers; a retry made by the client itself does not go direct; requires `openai` 4.63.0 or later. |
 | 1.0.14 | Examples use current model names. |
 | 1.0.13 | Fail-open fires only when TOLVYN was not reached (see [When fail-open triggers](#when-fail-open-triggers)); the direct request never carries an `X-Tolvyn-*` header. |
 | 1.0.9 – 1.0.12 | Earlier releases; the [changelog](https://github.com/tolvyn/tolvyn-nodejs/blob/main/CHANGELOG.md) starts at 1.0.13. |
