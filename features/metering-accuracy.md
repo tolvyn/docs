@@ -58,6 +58,51 @@ A usage count a gateway reports below 0 or above 2,147,483,647 is not used: the 
 
 Every answer is passed to you whole, whatever its size; the one thing left out is [a chunk of token counts you did not ask for](../reference/api.md#what-tolvyn-changes-in-a-call). For metering, TOLVYN keeps the first and the last megabyte of an answer; an answer of 2 MB or less is metered whole. For a larger answer, the counts come from the provider's usage report in those parts, which is where OpenAI, Anthropic, Google and DeepSeek put it, and the request is tagged `answer_over_limit` with the answer's size in bytes. When the usage report is not in those parts, the request is still recorded: its counts are estimated from the request and from the answer's size, marked estimated, and tagged the same way. An estimate can be above or below what the provider counts.
 
+## A call that is cut before its answer
+
+A call can stay open through TOLVYN for 21 minutes when it is streamed. When it is not, for 11 minutes, or 16 for OpenAI. For Google, both limits are one minute longer than the ones Google publishes for its own API. For the other providers, the limit on a streamed call is TOLVYN's own choice; it is not a limit of the provider.
+
+When TOLVYN's limit ends a call before its answer begins, you get HTTP 504 with the code `time_limit_reached`. If it had been sent, it also carries the header `x-should-retry: false`, so that it is not sent, and billed, again by itself.
+
+When TOLVYN restarts, it lets open calls finish for 20 seconds and then ends them. A call ended before its answer began gets HTTP 502 with the code `server_stopping`. If it had been sent, it also carries `x-should-retry: false`, and it is recorded in the same way.
+
+If a call was sent and nothing of its answer came, because it reached that limit, the connection dropped or your application stopped waiting, TOLVYN cannot know what the provider billed. The request is recorded with no cost and the note `cut_after_send`, and it is counted in the line "may cost more at your provider". Check your provider's bill. A call that never reached the provider is not recorded.
+
+The same holds for a streamed call that is cut while its model is still reasoning, whether or not you were shown any of that reasoning: the provider bills it as output.
+
+A streamed call that is cut after its answer began is recorded at an estimate of what had come, marked as estimated. Reasoning you were not sent is not in it.
+
+Google's JavaScript SDK, `@google/genai`, sends a call once unless you set `retryOptions`. If you set it, the SDK sends a call that TOLVYN ended at its limit again, up to 5 times in all, or as many as you set in `attempts`; it does not read `x-should-retry`. Each one is a call of its own: your provider may bill it, and your budgets are charged what it was held at.
+
+### Client timeouts
+
+Set your client's timeout longer than your slowest call. TOLVYN's own limits are the ones above: 21 minutes for a streamed call, and for one that is not streamed 11 minutes, or 16 for OpenAI.
+
+If your client gives up before the answer comes, the provider may still bill the call. TOLVYN cannot know how much, so every budget that covers the call is charged the most it can have cost. That is usually far more than the call would have cost, and it is not corrected later: a few such calls can use up a hard budget, and further calls are then refused. If your client sends the call again, the new one is a call of its own.
+
+Set a maximum number of output tokens on each call, a little above the longest answer you need. It keeps that amount small. Without one, the call counts as the longest answer its model can write. [Budgets](budgets.md#how-the-check-works-reservation-based-pre-pay) names the field for each provider.
+
+These clients stop waiting on their own unless you set another timeout (versions of December 2026, where none is named):
+
+| Client | Stops waiting |
+|---|---|
+| Python: `openai`, `anthropic`; TOLVYN's `OpenAI`, `Anthropic` and `DeepSeek` | after 10 minutes in which nothing arrives |
+| Python: `google-genai` | never |
+| Python: Google's older `google-generativeai`; TOLVYN's `Google` | after 10 minutes |
+| Node.js: `openai` 4, `@anthropic-ai/sdk` 0.20 | after 10 minutes, if the answer has not begun |
+| Node.js: `@google/genai` | never |
+| Node.js: TOLVYN's `OpenAI`, `Anthropic`, `DeepSeek` and `Google`; Google's older `@google/generative-ai` | after 5 minutes in which nothing arrives. This is the limit of Node.js's own `fetch`; a longer `timeout` does not change it, so stream a call that can take longer |
+| Go: `openai-go` 1.12; TOLVYN's OpenAI, Anthropic and DeepSeek clients from v0.1.7 | never |
+| Go: TOLVYN's clients before v0.1.7, with fail-open on | after 30 seconds, if the answer has not begun. Update |
+| Go: `anthropic-sdk-go` 1.43; Google's older `generative-ai-go`; TOLVYN's Google client | after 10 minutes |
+| Go: `google.golang.org/genai` | never |
+
+After they stop, the OpenAI and Anthropic clients for Python and Node.js, and TOLVYN's OpenAI, Anthropic and DeepSeek clients for Go before v0.1.7, send the call again on their own, up to twice. Each time, your provider may bill it, TOLVYN records it and your budgets are charged. To have a call sent only once, set `max_retries` (Python) or `maxRetries` (Node.js) to 0.
+
+## A request that arrives too slowly
+
+The whole body of a request must reach TOLVYN within 5 minutes. While TOLVYN is receiving many slow ones at once, the slowest is ended sooner. That request gets HTTP 400 with the code `request_body_too_slow` and `x-should-retry: false`. It was not sent to your provider, it is not recorded, and your budgets are not charged. Send a smaller body, or use a faster connection. The time your provider then takes to answer is not part of these 5 minutes.
+
 ## Where it currently under-counts
 
 - **Batch usage.** The tokens a batch job uses, which the provider bills at its batch price, are not recorded. Each submission (OpenAI, Anthropic, Gemini) is recorded at $0 and tagged `batch_unmetered`, and the usage export's `notes` say so. Its `provider_response_id` is the batch's own id, so it can be matched to the batch in your provider's console. An OpenAI fine-tuning job or eval run is a submission of the same kind: its cost arrives after the call returns, so it is recorded and refused the same way.

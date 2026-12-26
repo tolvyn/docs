@@ -91,7 +91,7 @@ interface TolvynOpenAIOptions extends Omit<ClientOptions, 'apiKey' | 'baseURL'> 
 }
 ```
 
-`OpenAI` extends `OpenAIBase` (`openai`'s default export). All native `ClientOptions` except `apiKey` and `baseURL` pass through to the parent — `timeout`, `maxRetries`, `defaultQuery`, `fetch`, etc. all work.
+`OpenAI` extends `OpenAIBase` (`openai`'s default export). All native `ClientOptions` except `apiKey` and `baseURL` pass through to the parent — `timeout`, `maxRetries`, `defaultQuery`, `fetch`, etc. all work. A `timeout` above 5 minutes has no effect on a call that sends nothing back for 5 minutes: Node.js's own `fetch` ends it then, and the client sends it again. See [Client timeouts](../features/metering-accuracy.md#client-timeouts).
 
 ---
 

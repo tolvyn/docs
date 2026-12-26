@@ -40,7 +40,8 @@ Where an event has a time window, it shows what happened to your traffic in it:
   which model they asked for. They never reached the provider and cost nothing.
 - **Spend**: what your requests in the window cost.
 - **Billed although it failed**: a call the provider charged for even though it failed, because the error reported
-  token usage or a stream broke after tokens were sent. A failure with no usage costs nothing and is not listed.
+  token usage or a stream broke after tokens were sent. A failure with no usage is not listed. It costs nothing, unless the call was
+  [cut before its answer](metering-accuracy.md#a-call-that-is-cut-before-its-answer): what that one cost is not known.
 - **Your client disconnected**: requests your own client stopped waiting for. These are not counted as failures.
 
 Request counts are written once a minute. While TOLVYN's database is unavailable they can lag by more than a minute,

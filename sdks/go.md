@@ -2,7 +2,7 @@
 
 The `tolvyn-go` module wraps the official `github.com/openai/openai-go`, `github.com/anthropics/anthropic-sdk-go`, and `github.com/google/generative-ai-go` clients so requests route through the TOLVYN proxy. Existing code stays the same; you change the constructor and add a TOLVYN API key.
 
-Current published tag: **v0.1.6**.
+Current published tag: **v0.1.7**. If you use an earlier one, update: with fail-open on, it stops waiting for an answer after 30 seconds, and its OpenAI, Anthropic and DeepSeek clients then send the call again, up to twice; [each one is charged to your budgets](../features/metering-accuracy.md#client-timeouts).
 
 ---
 
@@ -350,14 +350,16 @@ The Go SDK follows standard Go conventions:
 
 ```go
 ctx := context.Background()
-// or with a deadline:
-ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+// or with a deadline, longer than your slowest call:
+ctx, cancel := context.WithTimeout(context.Background(), 25*time.Minute)
 defer cancel()
 
 resp, err := client.Chat.Completions.New(ctx, params)
 ```
 
 The TOLVYN wrapper does not consume or override the context — it is passed straight through to the underlying SDK. Cancellation, deadlines, and request-scoped values all propagate.
+
+A deadline that ends a call before its answer comes does not undo the call: the provider may still bill it, and your budgets are charged the most it can have cost. TOLVYN itself ends a call after 21 minutes when it is streamed; when it is not, after 11 minutes, or 16 for OpenAI. See [Client timeouts](../features/metering-accuracy.md#client-timeouts).
 
 Google's `NewClient` requires a context at construction time because `genai.NewClient` does:
 
@@ -407,7 +409,8 @@ The Go Google sub-package is closer to OpenAI/Anthropic in shape than the Python
 
 | Version | Notes |
 |---|---|
-| v0.1.6 | Current. A proxy URL must start with `https://` (`http://` only for localhost and loopback); redirects from the proxy are not followed; a retry made by the provider SDK itself does not go direct. See the [changelog](https://github.com/tolvyn/tolvyn-go/blob/main/CHANGELOG.md). |
+| v0.1.7 | Current. The client sets no limit on how long an answer may take to begin; before, with fail-open on, it stopped waiting after 30 seconds and the call was sent up to three times. |
+| v0.1.6 | A proxy URL must start with `https://` (`http://` only for localhost and loopback); redirects from the proxy are not followed; a retry made by the provider SDK itself does not go direct. See the [changelog](https://github.com/tolvyn/tolvyn-go/blob/main/CHANGELOG.md). |
 | v0.1.5 | Fail-open fires only when TOLVYN was not reached (`tolvyn.ProxyNotReached`, `tolvyn.IsTolvynUnavailable`); the direct retry replays the body, sends the provider's Host and no `X-Tolvyn-*` header; new `deepseek` package. |
 | v0.1.4 | Provider-aware fail-open — direct fallback uses the correct per-provider auth header and strips inbound TOLVYN auth so the TOLVYN key is never sent to a provider. |
 | v0.1.3 | Google fail-open transport; `Defaults()` uses `log.Fatal` instead of `panic`; trailing-slash audit. |

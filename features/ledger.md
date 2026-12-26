@@ -279,8 +279,9 @@ A call that goes through TOLVYN is recorded once it finishes. These can leave no
 charge for them:
 
 - **A crash.** If TOLVYN or its database fails while a call is open, or just as it ends, that call may not be recorded.
-- **A call cut short.** A planned restart of TOLVYN waits up to 20 seconds for open calls. A call that takes longer is cut
-  and may not be recorded. The same goes for a call that reaches TOLVYN's time limit before the provider starts to answer.
+- **A call cut short.** A call that was sent and then cut before its answer, by TOLVYN's time limit, by a restart or because
+  your application stopped waiting, is on the Requests page with no cost, and has no ledger record. See
+  [A call that is cut before its answer](metering-accuracy.md#a-call-that-is-cut-before-its-answer).
 - **SDK fail-open.** When a TOLVYN SDK cannot reach TOLVYN and you gave it a provider key, it sends the call straight to the
   provider. TOLVYN never sees that call. See [Integration modes](../integration-modes.md).
 

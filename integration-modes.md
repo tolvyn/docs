@@ -183,7 +183,8 @@ In proxy mode, if `proxy.tolvyn.io` is unreachable, your AI call fails. There is
 
 To mitigate this:
 - Set up uptime monitoring on `https://proxy.tolvyn.io/health`
-- Configure your HTTP client with a reasonable timeout (recommended: 30s)
+- Give your HTTP client a short timeout for connecting (5 seconds, for example): a call that did not connect was not sent
+- Set its timeout for the answer longer than your slowest call. TOLVYN keeps a call open for up to 21 minutes when it is streamed; when it is not, for up to 11 minutes, or 16 for OpenAI. If your client gives up before the answer comes, the provider may still bill the call, so your budgets are charged the most it can have cost. A maximum number of output tokens on each call keeps that amount small. See [Client timeouts](features/metering-accuracy.md#client-timeouts)
 - Use SDK mode for any workload where AI downtime is unacceptable
 
 ---

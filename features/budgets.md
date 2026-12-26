@@ -99,6 +99,8 @@ Rather than comparing against the (lagging) recorded `current_spend`, the proxy 
 
 The reservation is **released when the request finishes** (success, error, or panic); a background sweeper reclaims any reservation orphaned by a process crash. This closes the concurrency window where many simultaneous requests could each pass against the same stale spend and collectively overshoot the cap.
 
+A call that was sent and then cut before its answer is the exception: its cost is not known, so your budgets are charged the most it can have cost: what it was held at, up to the most its model can read and write, or more if your provider had already counted a longer prompt. (A batch job is not held, and is not charged.) That charge is not corrected later; it lasts until the budget's period ends. See [A call that is cut before its answer](metering-accuracy.md#a-call-that-is-cut-before-its-answer). The same happens when your own client stops waiting before the answer comes, so [set its timeout longer than your slowest call](metering-accuracy.md#client-timeouts).
+
 If the budget check itself errors (a TOLVYN-side database failure), the request is **allowed through — TOLVYN fails open and never blocks a customer's AI call because of an internal error** (see [Fail-open](#fail-open)).
 
 When a request would breach the cap, the proxy returns **HTTP 429 Too Many Requests** before contacting the provider, with the header `x-should-retry: false`: the same request is refused the same way, so a client that retries automatically should not retry it.
