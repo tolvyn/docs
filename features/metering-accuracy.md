@@ -74,11 +74,25 @@ A streamed call that is cut after its answer began is recorded at an estimate of
 
 Google's JavaScript SDK, `@google/genai`, sends a call once unless you set `retryOptions`. If you set it, the SDK sends a call that TOLVYN ended at its limit again, up to 5 times in all, or as many as you set in `attempts`; it does not read `x-should-retry`. Each one is a call of its own: your provider may bill it, and your budgets are charged what it was held at.
 
+### Correct the charge
+
+When you know what your provider billed for a call that was cut, an owner or admin can enter it. Open the call on the **Requests** page and choose **Enter what your provider billed**. To find these calls, tick **Charged at the most, not corrected** above the list.
+
+- The amount must be between the two that the page shows: the least and the most the call can have cost. If your provider had already counted the call's input, and TOLVYN has a price for all of it, the least is the cost of that input, and $0 is refused.
+- A reason is required, up to 500 characters. Do not put personal data in it. It is kept until your account is deleted.
+- It can be done once for each call, and it cannot be changed. TOLVYN does not check the amount.
+
+Every budget the call was charged to gets the difference back, if it is still in the same period. A hard budget that was full accepts calls again as soon as they fit. A budget whose period has ended is not changed: its spend began again at $0. When every period has ended, you can still enter the amount. It then changes no budget, and only records what the call cost.
+
+The amount is always shown as entered by a person, with who entered it, when and why. The request's cost stays unknown, so the amount is not in your totals, reports, spend quotas or ledger. Alerts already sent stay as they are, and a budget whose spend went down can alert again at a threshold it had passed.
+
+Providers show usage by model and by time, not by call. Some show single hours or minutes: look at the time the call was open. If you cannot tell the call apart, leave the charge as it is. Some calls cannot be corrected: calls cut before this was introduced, and calls whose charge could not be recorded. Their page says so.
+
 ### Client timeouts
 
 Set your client's timeout longer than your slowest call. TOLVYN's own limits are the ones above: 21 minutes for a streamed call, and for one that is not streamed 11 minutes, or 16 for OpenAI.
 
-If your client gives up before the answer comes, the provider may still bill the call. TOLVYN cannot know how much, so every budget that covers the call is charged the most it can have cost. That is usually far more than the call would have cost, and it is not corrected later: a few such calls can use up a hard budget, and further calls are then refused. If your client sends the call again, the new one is a call of its own.
+If your client gives up before the answer comes, the provider may still bill the call. TOLVYN cannot know how much, so every budget that covers the call is charged the most it can have cost. That is usually far more than the call would have cost, and it stays until the budget's period ends, or until an owner or admin [corrects the charge](#correct-the-charge). A few such calls can use up a hard budget, and further calls are then refused. If your client sends the call again, the new one is a call of its own.
 
 Set a maximum number of output tokens on each call, a little above the longest answer you need. It keeps that amount small. Without one, the call counts as the longest answer its model can write. [Budgets](budgets.md#how-the-check-works-reservation-based-pre-pay) names the field for each provider.
 

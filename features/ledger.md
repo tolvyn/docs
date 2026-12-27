@@ -312,6 +312,9 @@ the ability to attribute old spend to a user, end customer, agent, feature, serv
 the record of the spend. Redaction is irreversible and happens at the window, not after a grace
 period.
 
+An amount a person [entered for a cut call](metering-accuracy.md#correct-the-charge) is kept with the request, with who
+entered it and when. The reason they gave is kept until the account is deleted, not only for the window.
+
 **THIS IS ENFORCED BY THE SCHEMA, NOT BY POLICY, AND THAT IS THE PART TO RELY ON.**
 `ledger_records.request_id REFERENCES requests(id)` carries `NO ACTION`, so a surviving ledger row
 *blocks* the deletion of its request with a foreign-key violation. Keeping the ledger while deleting

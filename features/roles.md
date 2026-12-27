@@ -26,6 +26,7 @@ A refused API call answers `403`, and changes nothing. The Budgets page hides it
 | Upload or delete reconciliation runs | write |
 | Activate the kill switch | write |
 | Download an [evidence package](evidence-packages.md) | admin |
+| Enter what a provider billed for a [cut call](metering-accuracy.md#correct-the-charge) | admin |
 | Export CSV, while the setting is off | write |
 | Change account settings, API keys, provider keys, teams, webhooks and integrations | admin |
 | Turn [AI Cost Index](cost-index.md) data sharing on or off | admin |

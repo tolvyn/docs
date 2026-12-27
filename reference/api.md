@@ -563,13 +563,15 @@ curl -X POST https://api.tolvyn.io/v1/budgets \
 
 Returns all budgets with current spend.
 
+`entered_by_a_person`, when present, is how many of this period's charges a person has [corrected](../features/metering-accuracy.md#correct-the-charge). The spend then holds the amounts they entered.
+
 ### `GET /v1/budgets/{id}`
 
 Returns one budget.
 
 ### `PUT /v1/budgets/{id}`
 
-Updates `amount_usd`, `period`, and/or `mode`.
+Updates `amount_usd`, `mode`, or both. A budget's period cannot be changed: a `period` in the body is ignored. For another period, create a new budget, whose spend starts at zero, and delete this one.
 
 ### `DELETE /v1/budgets/{id}`
 
@@ -792,7 +794,10 @@ other request. The CSV export carries it too.
 **`tokens_cached` and `tokens_cache_write` are beside `tokens_input`, not in it:** the tokens read from a provider's
 cache, and those written to one. The detail of one request, `GET /v1/usage/requests/{id}`, carries both too.
 
-The CSV export then carries nine more columns, its last:
+**`correctable` is `true` on a call that was cut before its answer, when its charge can still be
+[corrected](../features/metering-accuracy.md#correct-the-charge);** it is absent otherwise. `?correctable=true` lists only those, in the CSV too.
+
+The CSV export then carries eleven more columns, its last:
 
 | Column | What it holds |
 |---|---|
@@ -805,6 +810,8 @@ The CSV export then carries nine more columns, its last:
 | `usage_source` | where the token counts came from: `provider`, `estimated`, `absent` or `free` |
 | `notes` | TOLVYN's own marks on the request, as `name=value; name=value`, such as `batch_unmetered=true` |
 | `tokens_cache_write` | the tokens written to a provider's cache, beside `tokens_input` and not in it |
+| `entered_cost_usd` | the amount a person [entered for a cut call](../features/metering-accuracy.md#correct-the-charge). TOLVYN did not measure it: `cost_usd` stays empty |
+| `entered_at` | when they entered it |
 
 Some of the marks in `notes`:
 
@@ -819,7 +826,7 @@ Some of the marks in `notes`:
 | `priced_as` | the model whose price was used, when a provider serves the request's model with another |
 | `stop_passed` | what a call that only stops spending passed: `kill`, `budget` or `kill,budget` |
 
-Any of these columns but the last can be empty. The two ids and the notes are cleared with the request's other identifying fields, at the end of your plan's retention window. An id is not something to reconcile a bill by: providers report usage by the day, not by the request.
+Any of these columns but `tokens_cache_write` can be empty. The two ids and the notes are cleared with the request's other identifying fields, at the end of your plan's retention window. An id is not something to reconcile a bill by: providers report usage by the day, not by the request.
 
 **`cost_microdollars` is `null`, and `cost_usd` is `"unpriced"`, when TOLVYN could not read the price for a request.**
 The request was served and nothing was billed for it. It is never shown as $0. Every export of request rows writes an
@@ -861,6 +868,37 @@ reported serving. `served_tier` comes only from the provider's response, never f
 request was billed at; it is `null` when the provider reported none. A Claude request that ran on a fallback model has a
 speed for each attempt, in its notes. `notes` holds TOLVYN's own marks on the request, as the CSV export does; it is
 absent when there are none.
+
+A call that was cut before its answer also has `unknown_cost`:
+
+| Field | What it holds |
+|---|---|
+| `state` | `correctable`, `corrected`, or `not_correctable` when no charge was recorded for it |
+| `at_least_usd`, `at_most_usd` | the least and the most the call can have cost; the most is what its budgets were charged. Also as `at_least_microdollars` and `at_most_microdollars` |
+| `budgets` | each budget it was charged to: `name`, `period_start`, `period_end`, `state` (`open`, `ended` or `deleted`), and what a correction gave back, `credited_usd` and `credited_microdollars` |
+| `entered_by_a_person` | once corrected: `amount_usd`, `amount_microdollars`, `by`, `at` and `reason` |
+
+### `POST /v1/usage/requests/{id}/correction`
+
+JWT-required, owner or admin. Enters, once, what the provider billed for a cut call. See
+[Correct the charge](../features/metering-accuracy.md#correct-the-charge).
+
+```json
+{"amount_usd": "0.019", "reason": "OpenAI usage page, 27 Dec"}
+```
+
+`amount_usd` is text, with at most six decimals. The answer is the call's `unknown_cost`, as above.
+
+| Status | `error` | When |
+|---|---|---|
+| 400 | `invalid_amount` | the amount is not a plain number with at most six decimals |
+| 400 | `amount_out_of_range` | it is below the least or above the most; the message names both |
+| 400 | `reason_required` | the reason is not 3 to 500 characters |
+| 403 | `forbidden` | you are not an owner or admin |
+| 404 | `not_found` | there is no such request in your account |
+| 409 | `already_corrected` | an amount was already entered; the message says which, by whom and when |
+| 409 | `not_correctable` | the request has no charge that can be corrected |
+| 503 | `budgets_busy` | your budgets are in use. Nothing was changed: try again |
 
 ### `GET /v1/usage/timeseries`
 
