@@ -56,10 +56,9 @@ key in each minute also includes checking the key, which can take a few hundred 
 
 **OpenAI**, **Anthropic**, **Google (Gemini)**, and **DeepSeek** — all verified end-to-end. Any model offered by these providers works automatically; you don't configure individual models. DeepSeek is OpenAI-compatible — see [Integration Modes → DeepSeek](../integration-modes.md#deepseek-openai-compatible).
 
-**Not priced yet.** These Google models have no TOLVYN price, so their cost is not
-counted: image models `gemini-nano-banana-2.1`, `gemini-3.1-flash-image`,
-`gemini-3.1-flash-lite-image`, `gemini-3-pro-image` and `gemini-2.5-flash-image`, and
-embedding models `gemini-embedding-2` and `gemini-embedding-001`.
+**Not priced yet.** TOLVYN has no output price for `gemini-3-pro-image`, and no price for `gemini-3.1-flash-image`, `gemini-nano-banana-3` and `gemini-2.5-flash-image`. The cost of an image they make stays empty in your records. Budgets do count it: each call is held and charged at the highest rate any Google model can bill, so a hard budget may refuse a call it could have paid for. Set `maxOutputTokens` to hold less.
+
+`gemini-3.1-flash-lite-image` and `gemini-nano-banana-2.1` have a price: all their output is priced at Google's image rate, so an answer that also holds text is recorded higher than Google bills it.
 
 For a provider not yet supported, use that provider's SDK directly and email sales@tolvyn.io to request it.
 
